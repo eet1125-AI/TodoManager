@@ -1,5 +1,7 @@
 package com.eric.todo.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -16,6 +18,7 @@ val OrangeDark = Color(0xFFCC5500)  // burnt orange
 val BusinessBlue = Color(0xFF4FA8FF)
 val PersonalGreen = Color(0xFF4CD08A)
 val UrgentRed = Color(0xFFFF5C61)
+val TodayOrange = Color(0xFFFFB020)   // To Do Today
 
 private val Dark = darkColorScheme(
     primary = Orange,
@@ -64,7 +67,7 @@ private val Light = lightColorScheme(
 val LocalTextSize = staticCompositionLocalOf { 24 }
 
 @Composable
-fun TodoTheme(light: Boolean, textSize: Int, content: @Composable () -> Unit) {
+fun TodoTheme(light: Boolean, textSize: Int, wallpaper: Boolean = true, content: @Composable () -> Unit) {
     val base = Typography()
     val typography = base.copy(
         titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 24.sp),
@@ -73,11 +76,33 @@ fun TodoTheme(light: Boolean, textSize: Int, content: @Composable () -> Unit) {
         bodyMedium = base.bodyMedium.copy(fontSize = 16.sp),
     )
     androidx.compose.runtime.CompositionLocalProvider(LocalTextSize provides textSize) {
-        MaterialTheme(colorScheme = if (light) Light else Dark, typography = typography, content = content)
+        val scheme = if (light) Light else Dark
+        // Screens paint "background"; make it see-through so the picture behind shows. Cards stay solid.
+        MaterialTheme(colorScheme = if (wallpaper) scheme.copy(background = Color.Transparent) else scheme, typography = typography) {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize().background(scheme.background)
+            ) {
+                if (wallpaper) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(
+                            if (light) com.eric.todo.R.drawable.wallpaper_light else com.eric.todo.R.drawable.wallpaper_dark
+                        ),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    )
+                }
+                content()
+            }
+        }
     }
 }
 
-fun listColor(list: String) = if (list == com.eric.todo.data.PERSONAL) PersonalGreen else BusinessBlue
+fun listColor(list: String) = when (list) {
+    com.eric.todo.data.PERSONAL -> PersonalGreen
+    com.eric.todo.data.TODAY -> TodayOrange
+    else -> BusinessBlue
+}
 
 @Composable
 fun taskTextStyle(): TextStyle {

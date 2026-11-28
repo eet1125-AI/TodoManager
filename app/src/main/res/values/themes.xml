@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Todo" parent="android:Theme.DeviceDefault.DayNight">
+    <style name="Theme.TaskManager" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowBackground">@color/window_background</item>

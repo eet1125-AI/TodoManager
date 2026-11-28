@@ -23,7 +23,7 @@ import java.net.URL
  */
 object AppUpdater {
 
-    private const val APP_ID = "todo"
+    private const val APP_ID = "task-manager"
     private const val BASE = "https://github.com/eet1125-AI/armsco-updates/releases/download/$APP_ID/"
     private const val PREFS = "app_updater"
 

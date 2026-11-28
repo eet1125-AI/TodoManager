@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eric.todo.data.BUSINESS
 import com.eric.todo.data.PERSONAL
+import com.eric.todo.data.TODAY
 import com.eric.todo.data.Settings
 import com.eric.todo.data.TaskStore
 import com.eric.todo.ui.DuplicatesScreen
@@ -80,6 +81,7 @@ class MainActivity : ComponentActivity() {
             val snackbar = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
             val currentList = values.lastList
+            val importList = if (currentList == TODAY) BUSINESS else currentList
             val cloud by CloudSync.status.collectAsStateWithLifecycle()
             val syncing = cloud is CloudSync.Status.Syncing
 
@@ -108,7 +110,7 @@ class MainActivity : ComponentActivity() {
                 if (wantImport) { screen = "import"; pendingImport.value = false }
             }
 
-            TodoTheme(light = values.lightTheme, textSize = values.textSize) {
+            TodoTheme(light = values.lightTheme, textSize = values.textSize, wallpaper = values.wallpaper) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     BackHandler(enabled = screen != "main") {
                         if (screen == "import") vm.reset()
@@ -118,7 +120,7 @@ class MainActivity : ComponentActivity() {
                         "import" -> ImportScreen(
                             vm = vm,
                             state = importState,
-                            defaultList = currentList,
+                            defaultList = importList,
                             aiOn = settings.aiReady,
                             hasKey = values.geminiKey.isNotBlank(),
                             onBack = { vm.reset(); screen = "main" },
@@ -127,7 +129,7 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { snackbar.showSnackbar(msg) }
                             },
                         )
-                        "duplicates" -> DuplicatesScreen(tasks, currentList, onBack = { screen = "main" })
+                        "duplicates" -> DuplicatesScreen(tasks, importList, onBack = { screen = "main" })
                         "settings" -> SettingsScreen(
                             values, settings, keyCheck,
                             onTestKey = { vm.testKey() },
@@ -176,7 +178,8 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         intent ?: return
-        val defaultList = Settings.get(this).values.value.lastList
+        // Imports go to Business or Personal (Today is a view of those two lists).
+        val defaultList = Settings.get(this).values.value.lastList.let { if (it == TODAY) BUSINESS else it }
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -190,7 +193,7 @@ class MainActivity : ComponentActivity() {
                 if (uris.isNotEmpty()) vm.sharedIn(null, uris, defaultList)
             }
             else -> {
-                intent.getStringExtra(EXTRA_LIST)?.let { if (it == BUSINESS || it == PERSONAL) pendingList.value = it }
+                intent.getStringExtra(EXTRA_LIST)?.let { if (it == BUSINESS || it == PERSONAL || it == TODAY) pendingList.value = it }
                 if (intent.getBooleanExtra(EXTRA_ADD, false)) pendingImport.value = true
             }
         }

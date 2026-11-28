@@ -210,7 +210,7 @@ private fun InputPage(vm: AppViewModel, target: String, setTarget: (String) -> U
             )
         }
         Text(
-            "Tip: in Voice Log, tap Share on a to-do list and pick Eric's To-Do. It lands right here.",
+            "Tip: in Voice Log, tap Send to Task Manager (or Share) on a to-do list. It lands right here.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

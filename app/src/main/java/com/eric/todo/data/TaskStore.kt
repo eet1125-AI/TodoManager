@@ -12,6 +12,8 @@ import java.util.UUID
 
 const val BUSINESS = "Business"
 const val PERSONAL = "Personal"
+/** Not a real list: tasks from Business or Personal marked to get done today. */
+const val TODAY = "Today"
 val LISTS = listOf(BUSINESS, PERSONAL)
 
 data class Task(
@@ -23,7 +25,9 @@ data class Task(
     val urgent: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val doneAt: Long = 0,
-    val updatedAt: Long = 0,   // last change on any device (for Drive sync); 0 = never changed since created
+    val updatedAt: Long = 0,   // last change on any device (for sync); 0 = never changed since created
+    val today: Boolean = false, // also on the To Do Today list
+    val todayRank: Long = 0,    // order on the To Do Today list
 )
 
 /** What an import should do with one incoming task. */
@@ -61,7 +65,7 @@ object TaskStore {
     }
 
     fun open(context: Context, list: String): List<Task> =
-        all(context).filter { it.list == list && !it.done }
+        if (list == TODAY) todayOpen(all(context)) else all(context).filter { it.list == list && !it.done }
 
     @Synchronized
     private fun update(context: Context, transform: (List<Task>) -> List<Task>) {
@@ -133,10 +137,41 @@ object TaskStore {
 
     fun stateJson(state: SyncState): String = toJson(state.tasks, state.deleted, state.orderChangedAt)
 
-    fun add(context: Context, text: String, list: String, urgent: Boolean = false) {
+    fun add(context: Context, text: String, list: String, urgent: Boolean = false, today: Boolean = false) {
         val t = cleanText(text)
         if (t.isEmpty()) return
-        update(context) { listOf(Task(newId(), t, list, urgent = urgent)) + it }   // new ones go on top
+        update(context) { all ->
+            val rank = if (today) nextTodayRank(all) else 0
+            listOf(Task(newId(), t, list, urgent = urgent, today = today, todayRank = rank)) + all   // new ones go on top
+        }
+    }
+
+    // ---- To Do Today -------------------------------------------------------
+
+    private fun nextTodayRank(all: List<Task>) = (all.filter { it.today }.maxOfOrNull { it.todayRank } ?: 0) + 1
+
+    /** Open tasks on To Do Today, in their Today order. */
+    fun todayOpen(all: List<Task>) = all.filter { it.today && !it.done }.sortedBy { it.todayRank }
+
+    /** Today tasks checked off today (shown under Done on the Today tab). */
+    fun todayDone(all: List<Task>): List<Task> {
+        val start = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        return all.filter { it.today && it.done && it.doneAt >= start }.sortedByDescending { it.doneAt }
+    }
+
+    /** Puts a task on (or takes it off) To Do Today. It stays in its own list either way. */
+    fun setToday(context: Context, id: String, on: Boolean) = update(context) { all ->
+        val rank = nextTodayRank(all)
+        all.map { if (it.id == id) it.copy(today = on, todayRank = if (on) rank else 0) else it }
+    }
+
+    /** Sets the order of the To Do Today list (from drag and drop). */
+    fun reorderToday(context: Context, ids: List<String>) = update(context) { all ->
+        val rank = ids.withIndex().associate { (i, id) -> id to (i + 1).toLong() }
+        all.map { t -> rank[t.id]?.let { if (t.todayRank != it) t.copy(todayRank = it) else t } ?: t }
     }
 
     /** Applies the reviewed import. New tasks go to the top of their list, in the order given. */
@@ -195,7 +230,10 @@ object TaskStore {
         list.toMutableList().apply { add(index.coerceIn(0, size), task) }
     }
 
-    fun clearDone(context: Context, list: String) = update(context) { all -> all.filter { !(it.done && it.list == list) } }
+    fun clearDone(context: Context, list: String) = update(context) { all ->
+        if (list == TODAY) all.map { if (it.done && it.today) it.copy(today = false, todayRank = 0) else it }   // stay done in their own list
+        else all.filter { !(it.done && it.list == list) }
+    }
 
     /** Merges task [dropId] into [keepId]: counts add up, the text of [keepId] stays. */
     fun merge(context: Context, keepId: String, dropId: String, keepText: String? = null) = update(context) { list ->
@@ -210,7 +248,11 @@ object TaskStore {
     }
 
     /** Sets the order of one list's open tasks (from drag and drop). */
-    fun reorder(context: Context, listName: String, openIds: List<String>) = update(context) { all ->
+    fun reorder(context: Context, listName: String, openIds: List<String>) {
+        if (listName == TODAY) reorderToday(context, openIds) else reorderList(context, listName, openIds)
+    }
+
+    private fun reorderList(context: Context, listName: String, openIds: List<String>) = update(context) { all ->
         val byId = all.associateBy { it.id }
         val ordered = openIds.mapNotNull { byId[it] }.filter { !it.done && it.list == listName }
         val missing = all.filter { !it.done && it.list == listName && it.id !in openIds }
@@ -232,8 +274,8 @@ object TaskStore {
     fun replaceAll(context: Context, tasks: List<Task>) = update(context) { tasks }
 
     fun shareText(listName: String): String = buildString {
-        val open = _tasks.value.filter { it.list == listName && !it.done }
-        append(listName.uppercase()).append(" TO-DO\n")
+        val open = if (listName == TODAY) todayOpen(_tasks.value) else _tasks.value.filter { it.list == listName && !it.done }
+        append(if (listName == TODAY) "TO DO TODAY\n" else listName.uppercase() + " TASKS\n")
         open.forEachIndexed { i, t ->
             append("${i + 1}. ☐ ").append(t.text)
             if (t.urgent) append(" – URGENT")
@@ -256,7 +298,7 @@ object TaskStore {
     /** Reads tasks.json, a backup, or the Drive sync file (all the same format). */
     fun parseState(text: String): SyncState {
         val root = JSONObject(text)
-        require(root.has("tasks")) { "Not a To-Do file" }
+        require(root.has("tasks")) { "Not a Task Manager file" }
         val del = root.optJSONObject("deleted")
         val deletedMap = buildMap {
             del?.keys()?.forEach { k -> put(k, del.optLong(k)) }
@@ -278,12 +320,14 @@ object TaskStore {
                 createdAt = o.optLong("created_at"),
                 doneAt = o.optLong("done_at"),
                 updatedAt = o.optLong("updated_at"),
+                today = o.optBoolean("today"),
+                todayRank = o.optLong("today_rank"),
             )
         }.filter { it.text.isNotBlank() }
     }
 
     private fun toJson(list: List<Task>, deleted: Map<String, Long>, orderChangedAt: Long): String = JSONObject()
-        .put("app", "Eric's To-Do")
+        .put("app", "Task Manager")
         .put("version", 2)
         .put("order_changed_at", orderChangedAt)
         .put("deleted", JSONObject().apply { deleted.forEach { (k, v) -> put(k, v) } })
@@ -298,7 +342,9 @@ object TaskStore {
                     .put("urgent", it.urgent)
                     .put("created_at", it.createdAt)
                     .put("done_at", it.doneAt)
-                    .put("updated_at", it.updatedAt))
+                    .put("updated_at", it.updatedAt)
+                    .put("today", it.today)
+                    .put("today_rank", it.todayRank))
             }
         }).toString(2)
 }

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "TodoManager"
+rootProject.name = "TaskManager"
 include(":app")

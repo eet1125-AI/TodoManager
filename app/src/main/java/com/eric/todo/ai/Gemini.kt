@@ -44,7 +44,7 @@ class Gemini(private val apiKey: String, private val model: String) {
             "${it.id} | ${it.list} | ${if (it.done) "DONE" else "OPEN"} | ${it.text}"
         }
         val prompt = """
-            You organize a to-do list for Eric Taylor, co-owner of ARMSCO Doors & Docks (a commercial door, loading dock and gate service company in Houston, TX).
+            You organize the task list (Task Manager app) for Eric Taylor, co-owner of ARMSCO Doors & Docks (a commercial door, loading dock and gate service company in Houston, TX).
 
             Read the notes below${if (images.isNotEmpty()) " and in the attached photo(s) (may be handwritten)" else ""} and pull out every task.
             Rules:

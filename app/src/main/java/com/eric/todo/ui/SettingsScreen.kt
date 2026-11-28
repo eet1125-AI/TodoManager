@@ -95,7 +95,7 @@ fun SettingsScreen(
                 tasks.size
             }
             scope.launch {
-                snackbar.showSnackbar(result.fold({ "Restored $it tasks" }, { "That file isn't a To-Do backup" }))
+                snackbar.showSnackbar(result.fold({ "Restored $it tasks" }, { "That file isn't a Task Manager backup" }))
             }
         }
     }
@@ -132,6 +132,10 @@ fun SettingsScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Light background", fontSize = 20.sp, modifier = Modifier.weight(1f))
                 Switch(checked = values.lightTheme, onCheckedChange = { settings.setLightTheme(it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Background picture", fontSize = 20.sp, modifier = Modifier.weight(1f))
+                Switch(checked = values.wallpaper, onCheckedChange = { settings.setWallpaper(it) })
             }
 
             HorizontalDivider()
@@ -216,7 +220,7 @@ fun SettingsScreen(
                 Button(
                     onClick = {
                         val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                        backup.launch("ToDo-backup-$stamp.json")
+                        backup.launch("TaskManager-backup-$stamp.json")
                     },
                     modifier = Modifier.weight(1f).height(56.dp),
                 ) { Text("Save backup", fontSize = 17.sp) }
@@ -229,13 +233,13 @@ fun SettingsScreen(
             HorizontalDivider()
             Section("Home-screen widget")
             Text(
-                "Long-press an empty spot on your home screen → Widgets → Eric's To-Do. Drag the widget's edges to fill the whole screen. " +
-                    "Tap BUSINESS / PERSONAL at the top of the widget to switch lists. Tap a circle to check a task off.",
+                "Long-press an empty spot on your home screen → Widgets → Task Manager. Drag the widget's edges to fill the whole screen. " +
+                    "Tap BUSINESS / PERSONAL / TODAY at the top of the widget to switch lists. Tap a circle to check a task off.",
                 style = MaterialTheme.typography.bodyLarge,
             )
 
             HorizontalDivider()
-            Text("Version ${BuildConfig.VERSION_NAME}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Task Manager ${BuildConfig.VERSION_NAME}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

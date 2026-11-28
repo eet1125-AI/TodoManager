@@ -16,6 +16,7 @@ import com.eric.todo.MainActivity
 import com.eric.todo.R
 import com.eric.todo.data.BUSINESS
 import com.eric.todo.data.PERSONAL
+import com.eric.todo.data.TODAY
 import com.eric.todo.data.Settings
 import com.eric.todo.data.Task
 import com.eric.todo.data.TaskStore
@@ -55,7 +56,8 @@ class TaskWidget : AppWidgetProvider() {
             val all = TaskStore.all(context)
             val businessCount = all.count { it.list == BUSINESS && !it.done }
             val personalCount = all.count { it.list == PERSONAL && !it.done }
-            val open = all.count { it.list == list && !it.done }
+            val todayCount = all.count { it.today && !it.done }
+            val open = if (list == TODAY) todayCount else all.count { it.list == list && !it.done }
 
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             fun switchTo(target: String, code: Int) = PendingIntent.getBroadcast(
@@ -91,15 +93,21 @@ class TaskWidget : AppWidgetProvider() {
             val undoVisible = lastDone(context)?.let { id -> all.any { it.id == id && it.done } } == true
 
             return RemoteViews(context.packageName, R.layout.widget_tasks).apply {
-                setTextViewText(R.id.tab_business, "BUSINESS $businessCount")
-                setTextViewText(R.id.tab_personal, "PERSONAL $personalCount")
+                setTextViewText(R.id.tab_business, "BUSINESS\n$businessCount")
+                setTextViewText(R.id.tab_personal, "PERSONAL\n$personalCount")
+                setTextViewText(R.id.tab_today, "TODAY\n$todayCount")
                 val bizOn = list == BUSINESS
+                val perOn = list == PERSONAL
+                val todOn = list == TODAY
                 setInt(R.id.tab_business, "setBackgroundResource", if (bizOn) R.drawable.tab_business_on else R.drawable.tab_off)
-                setInt(R.id.tab_personal, "setBackgroundResource", if (!bizOn) R.drawable.tab_personal_on else R.drawable.tab_off)
+                setInt(R.id.tab_personal, "setBackgroundResource", if (perOn) R.drawable.tab_personal_on else R.drawable.tab_off)
+                setInt(R.id.tab_today, "setBackgroundResource", if (todOn) R.drawable.tab_today_on else R.drawable.tab_off)
                 setTextColor(R.id.tab_business, if (bizOn) Color.BLACK else Color.WHITE)
-                setTextColor(R.id.tab_personal, if (!bizOn) Color.BLACK else Color.WHITE)
+                setTextColor(R.id.tab_personal, if (perOn) Color.BLACK else Color.WHITE)
+                setTextColor(R.id.tab_today, if (todOn) Color.BLACK else Color.WHITE)
                 setOnClickPendingIntent(R.id.tab_business, switchTo(BUSINESS, 1))
                 setOnClickPendingIntent(R.id.tab_personal, switchTo(PERSONAL, 2))
+                setOnClickPendingIntent(R.id.tab_today, switchTo(TODAY, 6))
                 setOnClickPendingIntent(R.id.widget_add, openApp)
                 setOnClickPendingIntent(R.id.widget_empty, openApp)
                 setOnClickPendingIntent(R.id.widget_undo, undo)
@@ -109,7 +117,7 @@ class TaskWidget : AppWidgetProvider() {
                 setRemoteAdapter(R.id.widget_list, adapter)
                 setEmptyView(R.id.widget_list, R.id.widget_empty)
                 setPendingIntentTemplate(R.id.widget_list, toggle)
-                setTextViewText(R.id.widget_empty, "Nothing on your ${list.lowercase()} list.\nTap + to add.")
+                setTextViewText(R.id.widget_empty, if (list == TODAY) "Nothing to do today.\nTap ☀ on a task in the app to add it." else "Nothing on your ${list.lowercase()} list.\nTap + to add.")
                 setViewVisibility(R.id.widget_empty, if (open == 0) View.VISIBLE else View.GONE)
             }
         }

@@ -8,7 +8,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="60dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -19,24 +19,38 @@
             android:layout_weight="1"
             android:background="@drawable/tab_business_on"
             android:gravity="center"
-            android:maxLines="1"
+            android:maxLines="2"
             android:text="BUSINESS"
             android:textColor="#FF000000"
-            android:textSize="17sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tab_personal"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:background="@drawable/tab_off"
             android:gravity="center"
-            android:maxLines="1"
+            android:maxLines="2"
             android:text="PERSONAL"
             android:textColor="#FFFFFFFF"
-            android:textSize="17sp"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tab_today"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/tab_off"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="TODAY"
+            android:textColor="#FFFFFFFF"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <ImageView

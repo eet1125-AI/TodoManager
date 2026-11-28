@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import com.eric.todo.R
 import com.eric.todo.data.BUSINESS
 import com.eric.todo.data.PERSONAL
+import com.eric.todo.data.TODAY
 import com.eric.todo.data.Task
 import com.eric.todo.data.TaskStore
 import kotlinx.coroutines.launch
@@ -108,8 +109,9 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    val storeOpen = tasks.filter { it.list == currentList && !it.done }
-    val done = tasks.filter { it.list == currentList && it.done }
+    val isToday = currentList == TODAY
+    val storeOpen = if (isToday) TaskStore.todayOpen(tasks) else tasks.filter { it.list == currentList && !it.done }
+    val done = if (isToday) TaskStore.todayDone(tasks) else tasks.filter { it.list == currentList && it.done }
     var open by remember { mutableStateOf(storeOpen) }
     LaunchedEffect(storeOpen) { open = storeOpen }
 
@@ -136,7 +138,9 @@ fun MainScreen(
 
     fun submit() {
         if (newText.isNotBlank()) {
-            TaskStore.add(context, newText, currentList)
+            // Typed on the Today tab: goes on Business and Today (use ⋮ to move it to Personal).
+            if (isToday) TaskStore.add(context, newText, BUSINESS, today = true)
+            else TaskStore.add(context, newText, currentList)
             newText = ""
             scope.launch { listState.animateScrollToItem(0) }
         }
@@ -174,7 +178,7 @@ fun MainScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("Eric's To-Do", style = MaterialTheme.typography.titleLarge) },
+                title = { Text("Task Manager", style = MaterialTheme.typography.titleLarge) },
                 actions = {
                     Button(
                         onClick = onImport,
@@ -224,7 +228,7 @@ fun MainScreen(
                 OutlinedTextField(
                     value = newText,
                     onValueChange = { newText = it },
-                    placeholder = { Text("Add to ${currentList.lowercase()}…", fontSize = 20.sp) },
+                    placeholder = { Text(if (isToday) "Add to today…" else "Add to ${currentList.lowercase()}…", fontSize = 20.sp) },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp),
                     singleLine = false,
                     maxLines = 3,
@@ -246,6 +250,7 @@ fun MainScreen(
                 current = currentList,
                 businessCount = tasks.count { it.list == BUSINESS && !it.done },
                 personalCount = tasks.count { it.list == PERSONAL && !it.done },
+                todayCount = tasks.count { it.today && !it.done },
                 onSelect = onSwitchList,
             )
 
@@ -258,10 +263,11 @@ fun MainScreen(
                 if (open.isEmpty()) {
                     item(key = "empty") {
                         Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Nothing on your ${currentList.lowercase()} list", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text(if (isToday) "Nothing to do today yet" else "Nothing on your ${currentList.lowercase()} list", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Type a task below, or tap Add notes to paste a list or take a picture of one.",
+                                if (isToday) "On the Business or Personal list, tap the ☀ on any task to send it here."
+                                else "Type a task below, or tap Add notes to paste a list or take a picture of one.",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -305,10 +311,11 @@ fun MainScreen(
                                         .padding(horizontal = 8.dp, vertical = handlePad)
                                         .size(if (ts < 20) 22.dp else 28.dp),
                                 )
-                                BigCheck(checked = false, color = listColor(currentList)) { complete(task) }
+                                BigCheck(checked = false, color = listColor(if (isToday) task.list else currentList)) { complete(task) }
                                 Spacer(Modifier.width(12.dp))
-                                TaskLabel(task, Modifier.weight(1f).clickable { editing = task })
-                                TaskMenu(task, onEdit = { editing = task }, onDelete = { delete(task) })
+                                TaskLabel(task, Modifier.weight(1f).clickable { editing = task }, onTodayTab = isToday)
+                                TodayButton(task)
+                                TaskMenu(task, onTodayTab = isToday, onEdit = { editing = task }, onDelete = { delete(task) })
                             }
                         }
                     }
@@ -350,7 +357,7 @@ fun MainScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Spacer(Modifier.width(40.dp))
-                                BigCheck(checked = true, color = listColor(currentList)) { TaskStore.setDone(context, task.id, false) }
+                                BigCheck(checked = true, color = listColor(if (isToday) task.list else currentList)) { TaskStore.setDone(context, task.id, false) }
                                 Spacer(Modifier.width(12.dp))
                                 Text(
                                     task.text,
@@ -358,7 +365,7 @@ fun MainScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f),
                                 )
-                                TaskMenu(task, onEdit = { editing = task }, onDelete = { delete(task) })
+                                TaskMenu(task, onTodayTab = isToday, onEdit = { editing = task }, onDelete = { delete(task) })
                             }
                         }
                     }
@@ -378,27 +385,55 @@ fun BigMenuItem(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ListTabs(current: String, businessCount: Int, personalCount: Int, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(BUSINESS to businessCount, PERSONAL to personalCount).forEach { (name, count) ->
-            val selected = name == current
-            val color = listColor(name)
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(64.dp)
-                    .background(if (selected) color else MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
-                    .border(2.dp, color, RoundedCornerShape(16.dp))
-                    .clickable { onSelect(name) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "${name.uppercase()}  $count",
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface,
-                )
+private fun ListTabs(current: String, businessCount: Int, personalCount: Int, todayCount: Int, onSelect: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Triple(BUSINESS, "BUSINESS", businessCount), Triple(PERSONAL, "PERSONAL", personalCount), Triple(TODAY, "TO DO TODAY", todayCount))
+            .forEach { (name, label, count) ->
+                val selected = name == current
+                val color = listColor(name)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .height(68.dp)
+                        .background(if (selected) color else MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
+                        .border(2.dp, color, RoundedCornerShape(16.dp))
+                        .clickable { onSelect(name) }
+                        .padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val fg = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface
+                    Text(label, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text("$count", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = fg)
+                }
             }
+    }
+}
+
+/** ☀ button on every task: send it to To Do Today, or take it off. */
+@Composable
+private fun TodayButton(task: Task) {
+    val context = LocalContext.current
+    val compact = LocalTextSize.current < 20
+    val size = if (compact) 38.dp else 48.dp
+    IconButton(
+        onClick = { TaskStore.setToday(context, task.id, !task.today) },
+        modifier = Modifier.size(size),
+    ) {
+        Box(
+            Modifier
+                .size(size - 8.dp)
+                .background(if (task.today) TodayOrange else Color.Transparent, CircleShape)
+                .border(2.dp, TodayOrange, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_today),
+                contentDescription = if (task.today) "Take off To Do Today" else "Send to To Do Today",
+                tint = if (task.today) Color.Black else TodayOrange,
+                modifier = Modifier.size(if (compact) 18.dp else 24.dp),
+            )
         }
     }
 }
@@ -431,12 +466,22 @@ fun CountBadge(count: Int) {
 }
 
 @Composable
-private fun TaskLabel(task: Task, modifier: Modifier) {
+private fun TaskLabel(task: Task, modifier: Modifier, onTodayTab: Boolean = false) {
+    val chipSize = (LocalTextSize.current * 0.65f).coerceIn(11f, 15f).sp
     Column(modifier.padding(vertical = if (LocalTextSize.current < 20) 2.dp else 6.dp)) {
         Text(task.text, style = taskTextStyle(), color = MaterialTheme.colorScheme.onSurface)
-        if (task.urgent || task.count > 1) {
+        if (task.urgent || task.count > 1 || onTodayTab || task.today) {
             Spacer(Modifier.height(if (LocalTextSize.current < 20) 3.dp else 6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onTodayTab) {
+                    Box(Modifier.background(listColor(task.list), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp)) {
+                        Text(task.list.uppercase(), color = Color.Black, fontSize = chipSize, fontWeight = FontWeight.ExtraBold)
+                    }
+                } else if (task.today) {
+                    Box(Modifier.background(TodayOrange, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp)) {
+                        Text("TODAY", color = Color.Black, fontSize = chipSize, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
                 if (task.urgent) {
                     Box(Modifier.background(UrgentRed, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp)) {
                         Text("URGENT", color = Color.Black, fontSize = (LocalTextSize.current * 0.65f).coerceIn(11f, 15f).sp, fontWeight = FontWeight.ExtraBold)
@@ -449,7 +494,7 @@ private fun TaskLabel(task: Task, modifier: Modifier) {
 }
 
 @Composable
-private fun TaskMenu(task: Task, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun TaskMenu(task: Task, onTodayTab: Boolean = false, onEdit: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     val other = if (task.list == BUSINESS) PERSONAL else BUSINESS
@@ -461,8 +506,24 @@ private fun TaskMenu(task: Task, onEdit: () -> Unit, onDelete: () -> Unit) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             BigMenuItem("Edit") { open = false; onEdit() }
             if (!task.done) {
-                BigMenuItem("Move to top") { open = false; TaskStore.move(context, task.id, TaskStore.Move.TOP) }
-                BigMenuItem("Move to bottom") { open = false; TaskStore.move(context, task.id, TaskStore.Move.BOTTOM) }
+                BigMenuItem(if (task.today) "Take off To Do Today" else "Send to To Do Today") {
+                    open = false; TaskStore.setToday(context, task.id, !task.today)
+                }
+                if (onTodayTab) {
+                    BigMenuItem("Move to top") {
+                        open = false
+                        val ids = TaskStore.todayOpen(TaskStore.all(context)).map { it.id }
+                        TaskStore.reorderToday(context, listOf(task.id) + ids.filter { it != task.id })
+                    }
+                    BigMenuItem("Move to bottom") {
+                        open = false
+                        val ids = TaskStore.todayOpen(TaskStore.all(context)).map { it.id }
+                        TaskStore.reorderToday(context, ids.filter { it != task.id } + task.id)
+                    }
+                } else {
+                    BigMenuItem("Move to top") { open = false; TaskStore.move(context, task.id, TaskStore.Move.TOP) }
+                    BigMenuItem("Move to bottom") { open = false; TaskStore.move(context, task.id, TaskStore.Move.BOTTOM) }
+                }
                 BigMenuItem(if (task.urgent) "Not urgent" else "Mark urgent") {
                     open = false; TaskStore.edit(context, task.id, task.text, !task.urgent, task.count)
                 }
