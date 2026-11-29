@@ -12,6 +12,9 @@ class Settings private constructor(context: Context) {
         val textSize: Int,        // task text size in sp
         val lightTheme: Boolean,
         val wallpaper: Boolean,   // soft background picture behind the lists
+        val alarmsOn: Boolean,        // ring task alarms on this device
+        val alarmFullVolume: Boolean, // turn the alarm volume all the way up while ringing
+        val alarmCalendar: Boolean,   // also put alarms on Google Calendar (for Galarm)
         val geminiKey: String,
         val geminiModel: String,
         val useAi: Boolean,       // use AI for imports when a key is set
@@ -31,6 +34,9 @@ class Settings private constructor(context: Context) {
         textSize = prefs.getInt("text_size", 24),
         lightTheme = prefs.getBoolean("light_theme", false),
         wallpaper = prefs.getBoolean("wallpaper", true),
+        alarmsOn = prefs.getBoolean("alarms_on", true),
+        alarmFullVolume = prefs.getBoolean("alarm_full_volume", true),
+        alarmCalendar = prefs.getBoolean("alarm_calendar", false),
         geminiKey = prefs.getString("gemini_key", "") ?: "",
         geminiModel = prefs.getString("gemini_model", DEFAULT_MODEL) ?: DEFAULT_MODEL,
         useAi = prefs.getBoolean("use_ai", true),
@@ -49,6 +55,9 @@ class Settings private constructor(context: Context) {
     fun setTextSize(sp: Int) = edit { putInt("text_size", sp) }
     fun setLightTheme(on: Boolean) = edit { putBoolean("light_theme", on) }
     fun setWallpaper(on: Boolean) = edit { putBoolean("wallpaper", on) }
+    fun setAlarmsOn(on: Boolean) = edit { putBoolean("alarms_on", on) }
+    fun setAlarmFullVolume(on: Boolean) = edit { putBoolean("alarm_full_volume", on) }
+    fun setAlarmCalendar(on: Boolean) = edit { putBoolean("alarm_calendar", on) }
     fun setGeminiKey(key: String) = edit { putString("gemini_key", key.trim()) }
     fun setGeminiModel(model: String) = edit { putString("gemini_model", model.trim()) }
     fun setUseAi(on: Boolean) = edit { putBoolean("use_ai", on) }

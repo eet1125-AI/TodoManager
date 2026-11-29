@@ -195,6 +195,10 @@ fun SettingsScreen(
             )
 
             HorizontalDivider()
+            Section("Task alarms")
+            AlarmSettingsSection(settings)
+
+            HorizontalDivider()
             Section("Sync phone & tablet")
             SyncSection()
 

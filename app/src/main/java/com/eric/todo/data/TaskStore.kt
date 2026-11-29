@@ -28,6 +28,7 @@ data class Task(
     val updatedAt: Long = 0,   // last change on any device (for sync); 0 = never changed since created
     val today: Boolean = false, // also on the To Do Today list
     val todayRank: Long = 0,    // order on the To Do Today list
+    val alarmAt: Long = 0,      // when the alarm rings (epoch ms); 0 = no alarm
 )
 
 /** What an import should do with one incoming task. */
@@ -185,6 +186,11 @@ object TaskStore {
         all.map { if (it.id == id) it.copy(today = on, todayRank = if (on) rank else 0) else it }
     }
 
+    /** Sets (or clears, with 0) a task's alarm. Snooze = a new time. */
+    fun setAlarm(context: Context, id: String, at: Long) = update(context) { all ->
+        all.map { if (it.id == id && it.alarmAt != at) it.copy(alarmAt = at) else it }
+    }
+
     /** Sets the order of the To Do Today list (from drag and drop). */
     fun reorderToday(context: Context, ids: List<String>) = update(context) { all ->
         val rank = ids.withIndex().associate { (i, id) -> id to (i + 1).toLong() }
@@ -339,6 +345,7 @@ object TaskStore {
                 updatedAt = o.optLong("updated_at"),
                 today = o.optBoolean("today"),
                 todayRank = o.optLong("today_rank"),
+                alarmAt = o.optLong("alarm_at"),
             )
         }.filter { it.text.isNotBlank() }
     }
@@ -361,7 +368,8 @@ object TaskStore {
                     .put("done_at", it.doneAt)
                     .put("updated_at", it.updatedAt)
                     .put("today", it.today)
-                    .put("today_rank", it.todayRank))
+                    .put("today_rank", it.todayRank)
+                    .put("alarm_at", it.alarmAt))
             }
         }).toString(2)
 }

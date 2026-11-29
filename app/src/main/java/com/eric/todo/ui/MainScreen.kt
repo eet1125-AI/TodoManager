@@ -60,6 +60,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -470,7 +471,7 @@ private fun TaskLabel(task: Task, modifier: Modifier, onTodayTab: Boolean = fals
     val chipSize = (LocalTextSize.current * 0.65f).coerceIn(11f, 15f).sp
     Column(modifier.padding(vertical = if (LocalTextSize.current < 20) 2.dp else 6.dp)) {
         Text(task.text, style = taskTextStyle(), color = MaterialTheme.colorScheme.onSurface)
-        if (task.urgent || task.count > 1 || onTodayTab || task.today) {
+        if (task.urgent || task.count > 1 || onTodayTab || task.today || (task.alarmAt > 0 && !task.done)) {
             Spacer(Modifier.height(if (LocalTextSize.current < 20) 3.dp else 6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onTodayTab) {
@@ -488,6 +489,7 @@ private fun TaskLabel(task: Task, modifier: Modifier, onTodayTab: Boolean = fals
                     }
                 }
                 CountBadge(task.count)
+                AlarmChip(task)
             }
         }
     }
@@ -497,6 +499,8 @@ private fun TaskLabel(task: Task, modifier: Modifier, onTodayTab: Boolean = fals
 private fun TaskMenu(task: Task, onTodayTab: Boolean = false, onEdit: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
+    var pickAlarm by remember { mutableStateOf(false) }
+    if (pickAlarm) AlarmPickerDialog(task) { pickAlarm = false }
     val other = if (task.list == BUSINESS) PERSONAL else BUSINESS
     Box {
         val compact = LocalTextSize.current < 20
@@ -506,6 +510,9 @@ private fun TaskMenu(task: Task, onTodayTab: Boolean = false, onEdit: () -> Unit
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             BigMenuItem("Edit") { open = false; onEdit() }
             if (!task.done) {
+                BigMenuItem(if (task.alarmAt > 0) "⏰ Change alarm (${alarmLabel(task.alarmAt)})" else "⏰ Set alarm…") {
+                    open = false; pickAlarm = true
+                }
                 BigMenuItem(if (task.today) "Take off To Do Today" else "Send to To Do Today") {
                     open = false; TaskStore.setToday(context, task.id, !task.today)
                 }
@@ -564,6 +571,15 @@ private fun EditDialog(task: Task, onDismiss: () -> Unit, onDelete: () -> Unit) 
                             Text("Merged duplicates", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton(onClick = { count = 1 }) { Text("Reset to 1", fontSize = 17.sp) }
+                    }
+                }
+                if (!task.done) {
+                    val live = TaskStore.tasks.collectAsState().value.firstOrNull { it.id == task.id } ?: task
+                    var pick by remember(task.id) { mutableStateOf(false) }
+                    if (pick) AlarmPickerDialog(live) { pick = false }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (live.alarmAt > 0) "⏰ " + alarmLabel(live.alarmAt) else "⏰ No alarm", fontSize = 20.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { pick = true }) { Text(if (live.alarmAt > 0) "Change" else "Set alarm", fontSize = 17.sp) }
                     }
                 }
                 TextButton(onClick = onDelete) { Text("Delete task", color = MaterialTheme.colorScheme.error, fontSize = 17.sp) }

@@ -23,6 +23,21 @@ Three tabs at the top: **BUSINESS**, **PERSONAL**, **TO DO TODAY**.
 - **Done** on the Today tab shows what you finished today; **Clear done** tidies it (the tasks stay done in their own lists).
 - Typing a task on the Today tab adds it to Business + Today.
 
+## Task alarms
+
+⋮ on a task → **⏰ Set alarm…** → pick a quick time (In 15 min, In 1 hour, Today 5 PM, Tomorrow 8 AM…) or **Pick date & time**. The task shows a purple **⏰ Today 3:30 PM** tag (red once it's late).
+
+When it's time:
+- The screen fills with a pulsing red/orange alarm page showing the task, over the lock screen and over other apps. The alarm sound plays even on silent, at full volume (Settings switch), with vibration.
+- **Back does nothing.** Answer it with **HOLD · DONE ✓** (checks the task off), **Snooze** 5 / 10 / 30 / 60 min, or **HOLD · STOP ALARM** (alarm off, task stays). Done and Stop need a 1-second hold so a bump can't dismiss it.
+- No answer in 10 minutes → it snoozes itself and rings again 10 minutes later, until you answer.
+- The notification can't be swiped away and also has Done / Snooze buttons.
+- Alarms sync: set one on the phone and the tablet knows it too. Answering on one device stops the other.
+
+**One-time setup on each device:** Settings → **Task alarms** shows a checklist (Notifications, Full-screen alarms, Display over other apps, No battery limits). Tap **Turn on** for anything with a ✗, then tap **Test alarm**. Don't want the tablet ringing too? Turn off **Ring alarms on this device** there.
+
+**Galarm (optional):** Settings → Task alarms → **Also put alarms on Google Calendar** (turn on for one device only). Each alarm becomes a calendar event called "Task: …". In Galarm → Settings → Google Calendar, choose to be notified only for events starting with "Task:".
+
 ## Daily use
 
 | Do this | What happens |

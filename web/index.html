@@ -148,7 +148,7 @@ function parse(json) {
       id: o.id || uuid(), text: o.text || "", list: o.list === PERSONAL ? PERSONAL : BUSINESS,
       done: !!o.done, count: Math.max(1, o.count || 1), urgent: !!o.urgent,
       created_at: o.created_at || 0, done_at: o.done_at || 0, updated_at: o.updated_at || 0,
-      today: !!o.today, today_rank: o.today_rank || 0,
+      today: !!o.today, today_rank: o.today_rank || 0, alarm_at: o.alarm_at || 0,
     })),
     deleted: r.deleted || {}, order_changed_at: r.order_changed_at || 0,
   };
@@ -241,7 +241,9 @@ function row(t, isDone) {
     <span class="txt" data-act="edit">${esc(t.text)}</span>
     ${t.count > 1 ? `<span class="cnt">×${t.count}</span>` : ""}
     ${tab === TODAY || search() ? `<span class="tag">${esc(t.list)}</span>` : ""}
+    ${!isDone && t.alarm_at > 0 ? `<span class="tag" title="Alarm">⏰ ${esc(new Date(t.alarm_at).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span>` : ""}
     ${isDone ? "" : `<button class="ic${t.today ? " on" : ""}" data-act="today" title="${t.today ? "Take off" : "Send to"} To Do Today">☀</button>
+    <button class="ic${t.alarm_at > 0 ? " on" : ""}" data-act="alarm" title="Set alarm">⏰</button>
     <button class="ic${t.urgent ? " on" : ""}" data-act="urgent" title="Mark urgent">!</button>
     <button class="ic" data-act="move" title="Move to ${other}">⇄</button>`}
     <button class="ic" data-act="del" title="Delete">✕</button></li>`;
@@ -335,6 +337,25 @@ for (const ul of [$("openList"), $("doneList")]) {
     if (act === "done") { const d = !t.done; commit(ops.setDone(id, d)); if (d) toast("Checked off", () => commit(ops.setDone(id, false))); }
     else if (act === "today") commit(ops.today(id, !t.today));
     else if (act === "urgent") commit(ops.patch(id, { urgent: !t.urgent }));
+    else if (act === "alarm") {
+      // Rings on the phone/tablet. Type a time like "2026-12-01 15:30", "15:30" (today) or leave empty to remove.
+      const pad = n => String(n).padStart(2, "0");
+      const d0 = t.alarm_at > 0 ? new Date(t.alarm_at) : new Date(Date.now() + 3600e3);
+      const cur = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())} ${pad(d0.getHours())}:${pad(d0.getMinutes())}`;
+      const v = prompt("Alarm time (YYYY-MM-DD HH:MM, or HH:MM for today). Empty = no alarm.", cur);
+      if (v !== null) {
+        const s2 = v.trim();
+        let ms = 0;
+        if (s2) {
+          const m = s2.match(/^(?:(\d{4})-(\d{1,2})-(\d{1,2})\s+)?(\d{1,2}):(\d{2})$/);
+          if (!m) { toast("Couldn't read that time"); return; }
+          const now = new Date();
+          const dt = m[1] ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : new Date(now.getFullYear(), now.getMonth(), now.getDate(), +m[4], +m[5]);
+          ms = dt.getTime();
+        }
+        commit(ops.patch(id, { alarm_at: ms }));
+      }
+    }
     else if (act === "move") { const to = t.list === BUSINESS ? PERSONAL : BUSINESS; commit(ops.move(id, to)); toast(`Moved to ${to}`, () => commit(ops.move(id, t.list))); }
     else if (act === "del") { const idx = state.tasks.indexOf(t); commit(ops.del(id)); toast("Deleted", () => commit(ops.restore({ ...t }, idx))); }
     else if (act === "edit" && el.contentEditable !== "true") {
