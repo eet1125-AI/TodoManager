@@ -20,10 +20,12 @@ def post(db, email, task_id, fields):
         return r.status
 
 def main():
+    files = sorted(f for f in glob.glob("inbox/*.json"))
+    if not files:
+        print("nothing to send"); return
     if not INBOX_KEY:
         sys.exit("INBOX_KEY secret is not set in GitHub (Settings > Secrets > Actions)")
     email = open("inbox/owner.txt").read().strip().lower()
-    files = sorted(f for f in glob.glob("inbox/*.json"))
     if not email or "@" not in email:
         sys.exit("inbox/owner.txt has no email yet")
     sent, failed = [], False
