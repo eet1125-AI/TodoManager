@@ -170,6 +170,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // An alarm is ringing: go straight to its buttons instead of the list.
+        com.eric.todo.alarm.AlarmService.ringing.value?.let { id ->
+            startActivity(com.eric.todo.alarm.AlarmActivity.intent(this, id))
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

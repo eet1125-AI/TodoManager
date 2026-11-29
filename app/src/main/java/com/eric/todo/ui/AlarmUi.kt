@@ -205,7 +205,8 @@ fun AlarmSettingsSection(settings: Settings) {
         Button(
             onClick = {
                 AlarmScheduler.scheduleTest(context, 10)
-                testMsg = "Test alarm rings in 10 seconds. Try locking the phone."
+                testMsg = if (allOk) "Test alarm rings in 10 seconds. Try it with the phone locked, and again while using another app."
+                else "Test alarm rings in 10 seconds, but it may NOT fill the screen until every ✗ above is turned on."
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
         ) { Text("Test alarm (rings in 10 seconds)", fontSize = 18.sp) }

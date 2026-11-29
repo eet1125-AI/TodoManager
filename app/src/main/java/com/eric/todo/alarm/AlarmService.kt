@@ -74,6 +74,8 @@ class AlarmService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var savedVolume = -1
     private var timeoutJob: Job? = null
+    private var screenLock: PowerManager.WakeLock? = null
+    private val overlay by lazy { AlarmOverlay(this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -99,6 +101,11 @@ class AlarmService : Service() {
         // Always go to the foreground right away (Android requires it within a few seconds).
         startInForeground(id ?: current ?: AlarmScheduler.TEST_ID)
         if (id == null) { stopIfIdle(); return START_NOT_STICKY }
+        handle(action, id, intent?.getIntExtra(EXTRA_MINUTES, 10) ?: 10)
+        return START_NOT_STICKY
+    }
+
+    private fun handle(action: String?, id: String, minutesArg: Int) {
         when (action) {
             ACTION_RING -> {
                 val t = TaskStore.all(this).firstOrNull { it.id == id }
@@ -116,7 +123,7 @@ class AlarmService : Service() {
                 finish(id)
             }
             ACTION_SNOOZE -> {
-                val min = (intent?.getIntExtra(EXTRA_MINUTES, 10) ?: 10).coerceAtLeast(1)
+                val min = minutesArg.coerceAtLeast(1)
                 if (id == AlarmScheduler.TEST_ID) AlarmScheduler.scheduleTest(this, min * 60)
                 else TaskStore.setAlarm(this, id, System.currentTimeMillis() + min * 60_000L)
                 finish(id)
@@ -126,7 +133,6 @@ class AlarmService : Service() {
                 finish(id)
             }
         }
-        return START_NOT_STICKY
     }
 
     // ---- Ringing ---------------------------------------------------------
@@ -140,10 +146,22 @@ class AlarmService : Service() {
         startVibration()
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TaskManager:alarm").apply { acquire(RING_LIMIT + 60_000) }
-        // Fill the screen even while the phone is in use (needs "Display over other apps").
+        // Turn the screen on.
+        @Suppress("DEPRECATION")
+        screenLock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+            "TaskManager:screen",
+        ).apply { acquire(60_000) }
+        // Fill the screen: draw the alarm right on top of whatever is open (needs "Display over other apps")…
         if (android.provider.Settings.canDrawOverlays(this)) {
-            runCatching { startActivity(AlarmActivity.intent(this, id)) }
+            val t = TaskStore.all(this).firstOrNull { it.id == id }
+            overlay.show(
+                text = textFor(this, id),
+                listLine = t?.let { it.list.uppercase() + if (it.urgent) "  ·  URGENT" else "" },
+            ) { act, minutes -> handle(act, id, minutes) }
         }
+        // …and also open the alarm page (covers the lock screen).
+        runCatching { startActivity(AlarmActivity.intent(this, id)) }
         timeoutJob?.cancel()
         timeoutJob = scope.launch {
             delay(RING_LIMIT)
@@ -163,6 +181,7 @@ class AlarmService : Service() {
         if (current != id) return
         timeoutJob?.cancel()
         stopSound()
+        overlay.hide()
         current = null
         _ringing.value = null
         if (queue.isNotEmpty()) ringNext() else stopIfIdle()
@@ -232,6 +251,8 @@ class AlarmService : Service() {
         }
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
         wakeLock = null
+        runCatching { if (screenLock?.isHeld == true) screenLock?.release() }
+        screenLock = null
     }
 
     // ---- Notification ----------------------------------------------------
@@ -272,6 +293,7 @@ class AlarmService : Service() {
 
     override fun onDestroy() {
         stopSound()
+        overlay.hide()
         _ringing.value = null
         scope.cancel()
         super.onDestroy()
