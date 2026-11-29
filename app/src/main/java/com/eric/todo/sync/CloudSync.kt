@@ -51,6 +51,7 @@ object CloudSync {
     private lateinit var appContext: Context
     private var ready = false
     private var listener: ListenerRegistration? = null
+    private var inboxListener: ListenerRegistration? = null
     private var pushJob: Job? = null
     @Volatile private var needsPush = false
 
@@ -161,6 +162,7 @@ object CloudSync {
 
     private fun startListening(uid: String) {
         stopListening()
+        startInbox()
         _status.value = Status.Syncing
         needsPush = true   // first time on this device: send what it has
         listener = doc(uid).addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
@@ -194,6 +196,8 @@ object CloudSync {
     private fun stopListening() {
         listener?.remove()
         listener = null
+        inboxListener?.remove()
+        inboxListener = null
         pushJob?.cancel()
     }
 
@@ -267,6 +271,27 @@ object CloudSync {
             else Status.Error(msg)
             msg
         }
+    }
+
+    // ---- Claude inbox ----------------------------------------------------
+    // Claude drops tasks into inbox/<your email>/items. Each one is moved into its list here
+    // (or by the other device / the web page, whichever sees it first) and then removed from the inbox.
+
+    private fun startInbox() {
+        val email = auth.currentUser?.email?.trim()?.lowercase() ?: return
+        inboxListener = db.collection("inbox").document(email).collection("items")
+            .addSnapshotListener { snap, err ->
+                if (err != null || snap == null) return@addSnapshotListener   // inbox not set up yet: ignore quietly
+                for (d in snap.documents) {
+                    if (d.metadata.hasPendingWrites()) continue
+                    val text = d.getString("text").orEmpty()
+                    val list = d.getString("list").orEmpty()
+                    val today = d.getBoolean("today") == true || list.equals("Today", true)
+                    val urgent = d.getBoolean("urgent") == true
+                    runCatching { TaskStore.addFromInbox(appContext, d.id, text, list, today, urgent) }
+                    d.reference.delete()
+                }
+            }
     }
 
     /** When the app comes back to the screen, catch up anything waiting. */

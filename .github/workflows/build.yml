@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: ["inbox/**", "web/**", "tools/send_inbox.py", ".github/workflows/inbox.yml", ".github/workflows/web.yml", "firestore.rules"]
   workflow_dispatch:
 
 permissions:

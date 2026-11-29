@@ -146,6 +146,23 @@ object TaskStore {
         }
     }
 
+    /**
+     * Adds a task sent by Claude (through the online inbox). The inbox item's id becomes the task id,
+     * so if the phone, tablet and web all pick it up, sync sees one task, not three.
+     * Returns false if it is already here or was already deleted.
+     */
+    fun addFromInbox(context: Context, id: String, text: String, list: String, today: Boolean, urgent: Boolean): Boolean {
+        val t = cleanText(text)
+        init(context)
+        if (t.isEmpty() || id.isBlank() || _tasks.value.any { it.id == id } || deleted.containsKey(id)) return false
+        val target = if (list.equals(PERSONAL, true)) PERSONAL else BUSINESS
+        update(context) { all ->
+            val rank = if (today) nextTodayRank(all) else 0
+            listOf(Task(id, t, target, urgent = urgent, today = today, todayRank = rank)) + all
+        }
+        return true
+    }
+
     // ---- To Do Today -------------------------------------------------------
 
     private fun nextTodayRank(all: List<Task>) = (all.filter { it.today }.maxOfOrNull { it.todayRank } ?: 0) + 1

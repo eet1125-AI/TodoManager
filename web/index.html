@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, quick, big clear text — a work list, not a poster
+   IDEA: the same list as the phone, laid out like a job board column
+   PICTURE: the list itself, at the top
+   COLOUR and TYPE: white, emerald #00a86b, pink #ffd6e0 for urgent; Schibsted Grotesk
+   LAYOUT: one column up to 860px; tabs, add box, open tasks, done */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f5,#0b1310);--card:light-dark(#fff,#132019);--ink:light-dark(#111,#eef3f0);--mute:light-dark(#5d6964,#9aaba3);--line:light-dark(#dfe5e2,#22332a);--accent:#00a86b;--accent-ink:#fff;--urgent:light-dark(#ffd6e0,#4a1f2b);--urgent-ink:light-dark(#8a1236,#ffc2d1);--fs:19px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:860px;margin:0 auto;padding:16px max(3vw,12px) 80px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;flex:1}
+.status{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}.dot.ok{background:var(--accent)}.dot.bad{background:#d33}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn:focus-visible,input:focus-visible,.ic:focus-visible,.tab:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px}
+.tab .n{font-size:13px;background:var(--line);border-radius:20px;padding:1px 8px}
+.tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tab[aria-selected=true] .n{background:rgba(255,255,255,.25)}
+.addrow{display:flex;gap:8px;margin-bottom:10px}
+.addrow input{flex:1;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:var(--fs)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:14px;color:var(--mute)}
+.tools input{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);flex:1;max-width:280px;font-size:16px}
+ul{list-style:none;margin:0;padding:0}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.item{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 6px;border-top:1px solid var(--line);font-size:var(--fs)}
+.item:first-child{border-top:0}
+.item.urgent{background:var(--urgent)}.item.urgent .txt{color:var(--urgent-ink);font-weight:600}
+.item.dragging{opacity:.4}.item.over{box-shadow:inset 0 3px 0 var(--accent)}
+.grip{cursor:grab;color:var(--mute);padding:0 4px;font-size:18px;user-select:none}
+.chk{width:28px;height:28px;flex:none;accent-color:var(--accent);cursor:pointer;margin:0 6px}
+.txt{flex:1;padding:8px 4px;cursor:text;overflow-wrap:anywhere;border-radius:6px}
+.txt[contenteditable=true]{outline:2px solid var(--accent);background:var(--bg)}
+.done .txt{text-decoration:line-through;color:var(--mute)}
+.cnt{font-size:13px;font-weight:800;background:var(--accent);color:var(--accent-ink);border-radius:20px;padding:2px 8px}
+.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:1px 8px;white-space:nowrap}
+.ic{width:40px;height:40px;flex:none;border:0;background:none;border-radius:8px;cursor:pointer;color:var(--mute);font-size:17px;display:grid;place-items:center}
+.ic:hover{background:var(--bg);color:var(--ink)}.ic.on{color:#e0a100}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+h2{font-size:16px;margin:22px 0 8px;display:flex;align-items:center;gap:10px;color:var(--mute)}
+h2 button{margin-left:auto;font-size:14px;min-height:36px}
+.login{max-width:420px;margin:8vh auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
+.login h1{margin-bottom:6px}.login p{color:var(--mute);margin:0 0 18px}
+.login label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+.login input{width:100%;min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.login .btn{width:100%;margin-top:18px}
+.err{color:#d33;font-size:14px;min-height:20px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 18px;display:none;align-items:center;gap:12px;font-size:15px;z-index:9;max-width:92vw}
+.toast button{background:none;border:0;color:var(--accent);font-weight:800;cursor:pointer;min-height:36px}
+.menu{position:relative}
+.menu-pop{position:absolute;right:0;top:48px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;display:none;min-width:200px;z-index:5;box-shadow:0 8px 30px rgba(0,0,0,.15)}
+.menu-pop.open{display:block}.menu-pop button{display:block;width:100%;text-align:left;min-height:42px;border:0;background:none;padding:0 12px;border-radius:8px;cursor:pointer}
+.menu-pop button:hover{background:var(--bg)}.menu-pop .who{font-size:13px;color:var(--mute);padding:6px 12px}
+@media(max-width:600px){h1{font-size:24px}.grip{display:none}.ic{width:36px}.tag{display:none}}
+@media(prefers-reduced-motion:no-preference){.item{transition:background .2s}}
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <h1>Task Manager</h1>
+  <p>Sign in with the same email and password you use on your phone.</p>
+  <form id="loginForm">
+    <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Sign in</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<div id="app" class="wrap" hidden>
+  <header>
+    <h1>Task Manager</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="stat">Connecting…</span></div>
+    <div class="menu">
+      <button class="btn" id="menuBtn" aria-haspopup="true">⋯</button>
+      <div class="menu-pop" id="menuPop">
+        <div class="who" id="who"></div>
+        <button data-act="smaller">Smaller text</button>
+        <button data-act="bigger">Bigger text</button>
+        <button data-act="copy">Copy this list</button>
+        <button data-act="signout">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <form class="addrow" id="addForm">
+    <input id="addText" placeholder="Add a task…" autocomplete="off">
+    <button class="btn primary" type="submit">Add</button>
+  </form>
+  <div class="tools">
+    <input id="search" type="search" placeholder="Search all lists">
+    <span id="hint">Click a task to edit · drag ⠿ to reorder</span>
+  </div>
+  <ul class="list" id="openList"></ul>
+  <h2 id="doneHead" hidden>Done <span id="doneN"></span><button class="btn" id="clearDone">Clear done</button></h2>
+  <ul class="list" id="doneList"></ul>
+</div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, collection, onSnapshot, runTransaction, deleteDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyBLrPV1N7nV0R7e3IZdCrTk3ohRzULB2Wk",
+  authDomain: "eric-todo-f8143.firebaseapp.com",
+  projectId: "eric-todo-f8143",
+  storageBucket: "eric-todo-f8143.firebasestorage.app",
+  messagingSenderId: "94983396720",
+});
+const auth = getAuth(app);
+let dbName = localStorage.getItem("tm_db") || "(default)";
+let db = getFirestore(app, dbName);
+
+const BUSINESS = "Business", PERSONAL = "Personal", TODAY = "Today";
+const KEEP_DEL = 120 * 24 * 3600 * 1000;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clean = s => String(s || "").trim().replace(/\s+/g, " ");
+const uuid = () => crypto.randomUUID();
+
+let user = null, state = { tasks: [], deleted: {}, order_changed_at: 0 };
+let tab = localStorage.getItem("tm_tab") || BUSINESS;
+let unsub = null, unsubInbox = null, undo = null, toastTimer = null;
+let fs = +(localStorage.getItem("tm_fs") || 19);
+document.documentElement.style.setProperty("--fs", fs + "px");
+
+/* ---------- same data rules as the app (TaskStore / SyncMerge) ---------- */
+function parse(json) {
+  const r = JSON.parse(json || "{}");
+  return {
+    tasks: (r.tasks || []).map(o => ({
+      id: o.id || uuid(), text: o.text || "", list: o.list === PERSONAL ? PERSONAL : BUSINESS,
+      done: !!o.done, count: Math.max(1, o.count || 1), urgent: !!o.urgent,
+      created_at: o.created_at || 0, done_at: o.done_at || 0, updated_at: o.updated_at || 0,
+      today: !!o.today, today_rank: o.today_rank || 0,
+    })),
+    deleted: r.deleted || {}, order_changed_at: r.order_changed_at || 0,
+  };
+}
+const toJson = s => JSON.stringify({ app: "Task Manager", version: 2, order_changed_at: s.order_changed_at, deleted: s.deleted, tasks: s.tasks });
+const same = (a, b) => JSON.stringify({ ...a, updated_at: 0 }) === JSON.stringify({ ...b, updated_at: 0 });
+
+/* Applies one change exactly like the app's update(): stamps changed tasks, records deletions and order changes. */
+function applyChange(prev, transform) {
+  const now = Date.now();
+  const next = transform(prev.tasks, prev);
+  if (next === prev.tasks) return null;
+  const prevById = new Map(prev.tasks.map(t => [t.id, t]));
+  const stamped = next.map(t => { const p = prevById.get(t.id); return !p || !same(p, t) ? { ...t, updated_at: now } : t; });
+  const ids = new Set(stamped.map(t => t.id));
+  const deleted = {};
+  for (const [k, v] of Object.entries(prev.deleted)) if (!ids.has(k) && now - v < KEEP_DEL) deleted[k] = v;
+  for (const t of prev.tasks) if (!ids.has(t.id)) deleted[t.id] = now;
+  const ordered = [...stamped.filter(t => !t.done), ...stamped.filter(t => t.done).sort((a, b) => b.done_at - a.done_at)];
+  const po = prev.tasks.filter(t => !t.done && ids.has(t.id)).map(t => t.id).join();
+  const no = ordered.filter(t => !t.done && prevById.has(t.id)).map(t => t.id).join();
+  return { tasks: ordered, deleted, order_changed_at: po !== no ? now : prev.order_changed_at };
+}
+
+/* Every edit reads the shared copy, applies the change, and writes it back in one step. */
+async function commit(transform) {
+  if (!user) return;
+  const ref = doc(db, "users", user.uid, "todo", "state");
+  try {
+    setStatus("Saving…");
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+      const cur = snap.exists() ? parse(snap.data().json) : { tasks: [], deleted: {}, order_changed_at: 0 };
+      const next = applyChange(cur, transform);
+      if (next) tx.set(ref, { json: toJson(next), updated_at: Date.now(), device: "Web (computer)" });
+    });
+    setStatus("Up to date", "ok");
+  } catch (e) { setStatus(friendly(e), "bad"); }
+}
+
+const nextRank = all => Math.max(0, ...all.filter(t => t.today).map(t => t.today_rank)) + 1;
+const newTask = (text, list, today, all) => ({ id: uuid(), text, list, done: false, count: 1, urgent: false,
+  created_at: Date.now(), done_at: 0, updated_at: 0, today, today_rank: today ? nextRank(all) : 0 });
+
+const ops = {
+  add: (text, list, today) => all => [newTask(text, list, today, all), ...all],
+  setDone: (id, done) => all => {
+    const it = all.find(t => t.id === id); if (!it) return all;
+    const rest = all.filter(t => t.id !== id);
+    if (done) return [...rest, { ...it, done: true, done_at: Date.now() }];
+    return [...rest.filter(t => !t.done), { ...it, done: false, done_at: 0 }, ...rest.filter(t => t.done)];
+  },
+  edit: (id, text) => all => all.map(t => t.id === id ? { ...t, text: clean(text) || t.text } : t),
+  patch: (id, p) => all => all.map(t => t.id === id ? { ...t, ...p } : t),
+  today: (id, on) => all => { const r = nextRank(all); return all.map(t => t.id === id ? { ...t, today: on, today_rank: on ? r : 0 } : t); },
+  move: (id, list) => all => { const it = all.find(t => t.id === id); return it ? [{ ...it, list }, ...all.filter(t => t.id !== id)] : all; },
+  del: id => all => all.filter(t => t.id !== id),
+  restore: (task, idx) => all => { const a = all.filter(t => t.id !== task.id); a.splice(Math.min(idx, a.length), 0, task); return a; },
+  clearDone: list => all => list === TODAY ? all.map(t => t.done && t.today ? { ...t, today: false, today_rank: 0 } : t)
+                                            : all.filter(t => !(t.done && t.list === list)),
+  reorder: (list, ids) => all => {
+    if (list === TODAY) { const r = new Map(ids.map((id, i) => [id, i + 1])); return all.map(t => r.has(t.id) && t.today_rank !== r.get(t.id) ? { ...t, today_rank: r.get(t.id) } : t); }
+    const by = new Map(all.map(t => [t.id, t]));
+    const ord = ids.map(id => by.get(id)).filter(t => t && !t.done && t.list === list);
+    const missing = all.filter(t => !t.done && t.list === list && !ids.includes(t.id));
+    return [...ord, ...missing, ...all.filter(t => t.done || t.list !== list)];
+  },
+  inbox: (id, text, list, today, urgent) => (all, st) => {
+    text = clean(text);
+    if (!text || all.some(t => t.id === id) || st.deleted[id]) return all;
+    return [{ ...newTask(text, list === PERSONAL ? PERSONAL : BUSINESS, today, all), id, urgent }, ...all];
+  },
+};
+
+/* ---------- views ---------- */
+function openOf(list, all = state.tasks) {
+  return list === TODAY ? all.filter(t => t.today && !t.done).sort((a, b) => a.today_rank - b.today_rank)
+                        : all.filter(t => t.list === list && !t.done);
+}
+function doneOf(list) {
+  if (list !== TODAY) return state.tasks.filter(t => t.list === list && t.done);
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  return state.tasks.filter(t => t.today && t.done && t.done_at >= start.getTime());
+}
+function row(t, isDone) {
+  const other = t.list === BUSINESS ? PERSONAL : BUSINESS;
+  return `<li class="item${t.urgent ? " urgent" : ""}${isDone ? " done" : ""}" data-id="${esc(t.id)}" ${isDone ? "" : 'draggable="true"'}>
+    ${isDone ? "" : '<span class="grip" title="Drag to reorder">⠿</span>'}
+    <input type="checkbox" class="chk" data-act="done" ${isDone ? "checked" : ""} aria-label="Done">
+    <span class="txt" data-act="edit">${esc(t.text)}</span>
+    ${t.count > 1 ? `<span class="cnt">×${t.count}</span>` : ""}
+    ${tab === TODAY || search() ? `<span class="tag">${esc(t.list)}</span>` : ""}
+    ${isDone ? "" : `<button class="ic${t.today ? " on" : ""}" data-act="today" title="${t.today ? "Take off" : "Send to"} To Do Today">☀</button>
+    <button class="ic${t.urgent ? " on" : ""}" data-act="urgent" title="Mark urgent">!</button>
+    <button class="ic" data-act="move" title="Move to ${other}">⇄</button>`}
+    <button class="ic" data-act="del" title="Delete">✕</button></li>`;
+}
+const search = () => clean($("search").value).toLowerCase();
+function render() {
+  const lists = [BUSINESS, PERSONAL, TODAY];
+  if (!lists.includes(tab)) tab = BUSINESS;
+  $("tabs").innerHTML = lists.map(l => `<button class="tab" role="tab" data-tab="${l}" aria-selected="${l === tab}">${l === TODAY ? "☀ To Do Today" : l}<span class="n">${openOf(l).length}</span></button>`).join("");
+  $("addText").placeholder = tab === TODAY ? "Add to To Do Today (goes in Business)…" : `Add to ${tab}…`;
+  const q = search();
+  let open, done;
+  if (q) { open = state.tasks.filter(t => !t.done && t.text.toLowerCase().includes(q)); done = state.tasks.filter(t => t.done && t.text.toLowerCase().includes(q)); }
+  else { open = openOf(tab); done = doneOf(tab); }
+  $("openList").innerHTML = open.length ? open.map(t => row(t, false)).join("") : `<li class="empty">${q ? "No matches" : "Nothing here. Add a task above."}</li>`;
+  $("doneHead").hidden = !done.length;
+  $("doneN").textContent = done.length ? `(${done.length})` : "";
+  $("clearDone").hidden = !!q;
+  $("doneList").innerHTML = done.map(t => row(t, true)).join("");
+}
+function setStatus(msg, kind) { $("stat").textContent = msg; $("dot").className = "dot" + (kind ? " " + kind : ""); }
+function friendly(e) {
+  const m = (e && (e.code || e.message)) || "";
+  if (/permission/i.test(m)) return "Firebase blocked access (check Firestore rules)";
+  if (/unavailable|offline|network/i.test(m)) return "Offline. Reconnecting…";
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(m)) return "Wrong email or password.";
+  if (/too-many/.test(m)) return "Too many tries. Wait a minute and try again.";
+  return m || "Something went wrong";
+}
+function toast(msg, undoFn) {
+  undo = undoFn; $("toastMsg").textContent = msg; $("undoBtn").hidden = !undoFn;
+  $("toast").style.display = "flex"; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").style.display = "none"; undo = null; }, 6000);
+}
+
+/* ---------- live connection ---------- */
+function listen() {
+  unsub?.(); unsubInbox?.();
+  setStatus("Connecting…");
+  unsub = onSnapshot(doc(db, "users", user.uid, "todo", "state"), snap => {
+    state = snap.exists() ? parse(snap.data().json) : { tasks: [], deleted: {}, order_changed_at: 0 };
+    if (!document.querySelector('.txt[contenteditable="true"]')) render();
+    setStatus(snap.metadata.fromCache ? "Offline" : "Up to date", snap.metadata.fromCache ? "" : "ok");
+  }, e => {
+    if (/not.?found|does not exist/i.test(e.code + e.message) && dbName === "(default)") {
+      dbName = "default"; localStorage.setItem("tm_db", dbName); db = getFirestore(app, dbName); listen(); return;
+    }
+    setStatus(friendly(e), "bad");
+  });
+  const email = (user.email || "").trim().toLowerCase();
+  if (email) unsubInbox = onSnapshot(collection(db, "inbox", email, "items"), async snap => {
+    for (const d of snap.docs) {
+      if (d.metadata.hasPendingWrites) continue;
+      const v = d.data();
+      await commit(ops.inbox(d.id, v.text, v.list, !!v.today || /^today$/i.test(v.list || ""), !!v.urgent));
+      deleteDoc(d.ref).catch(() => {});
+      toast(`Claude added: ${clean(v.text)}`);
+    }
+  }, () => {});
+}
+
+onAuthStateChanged(auth, u => {
+  user = u;
+  $("login").hidden = !!u; $("app").hidden = !u;
+  if (u) { $("who").textContent = u.email; listen(); }
+  else { unsub?.(); unsubInbox?.(); }
+});
+
+/* ---------- events ---------- */
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault(); $("loginErr").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("em").value.trim(), $("pw").value); }
+  catch (err) { $("loginErr").textContent = friendly(err); }
+});
+$("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = clean($("addText").value); if (!text) return;
+  $("addText").value = "";
+  commit(ops.add(text, tab === TODAY ? BUSINESS : tab, tab === TODAY));
+});
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]"); if (!b) return;
+  tab = b.dataset.tab; localStorage.setItem("tm_tab", tab); $("search").value = ""; render();
+});
+$("search").addEventListener("input", render);
+for (const ul of [$("openList"), $("doneList")]) {
+  ul.addEventListener("click", e => {
+    const el = e.target.closest("[data-act]"), li = e.target.closest(".item"); if (!el || !li) return;
+    const id = li.dataset.id, t = state.tasks.find(x => x.id === id); if (!t) return;
+    const act = el.dataset.act;
+    if (act === "done") { const d = !t.done; commit(ops.setDone(id, d)); if (d) toast("Checked off", () => commit(ops.setDone(id, false))); }
+    else if (act === "today") commit(ops.today(id, !t.today));
+    else if (act === "urgent") commit(ops.patch(id, { urgent: !t.urgent }));
+    else if (act === "move") { const to = t.list === BUSINESS ? PERSONAL : BUSINESS; commit(ops.move(id, to)); toast(`Moved to ${to}`, () => commit(ops.move(id, t.list))); }
+    else if (act === "del") { const idx = state.tasks.indexOf(t); commit(ops.del(id)); toast("Deleted", () => commit(ops.restore({ ...t }, idx))); }
+    else if (act === "edit" && el.contentEditable !== "true") {
+      el.contentEditable = "true"; el.focus();
+      document.getSelection().selectAllChildren(el); document.getSelection().collapseToEnd();
+      const finish = save => {
+        el.contentEditable = "false"; el.removeEventListener("blur", onBlur);
+        const v = clean(el.textContent);
+        if (save && v && v !== t.text) commit(ops.edit(id, v)); else render();
+      };
+      const onBlur = () => finish(true);
+      el.addEventListener("blur", onBlur);
+      el.onkeydown = k => { if (k.key === "Enter") { k.preventDefault(); el.blur(); } if (k.key === "Escape") { el.textContent = t.text; finish(false); } };
+    }
+  });
+}
+$("clearDone").addEventListener("click", () => {
+  const before = state.tasks.slice();
+  commit(ops.clearDone(tab));
+  toast("Done tasks cleared", () => commit(all => [...all, ...before.filter(b => !all.some(a => a.id === b.id))]));
+});
+$("undoBtn").addEventListener("click", () => { const f = undo; undo = null; $("toast").style.display = "none"; f?.(); });
+
+/* drag and drop reordering */
+let dragId = null;
+const ol = $("openList");
+ol.addEventListener("dragstart", e => { const li = e.target.closest(".item"); if (!li || search()) return e.preventDefault(); dragId = li.dataset.id; li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+ol.addEventListener("dragover", e => { if (!dragId) return; e.preventDefault(); ol.querySelectorAll(".over").forEach(x => x.classList.remove("over")); e.target.closest(".item")?.classList.add("over"); });
+ol.addEventListener("dragend", () => { dragId = null; ol.querySelectorAll(".dragging,.over").forEach(x => x.classList.remove("dragging", "over")); });
+ol.addEventListener("drop", e => {
+  e.preventDefault(); const target = e.target.closest(".item"); if (!dragId || !target || target.dataset.id === dragId) return;
+  const ids = openOf(tab).map(t => t.id).filter(id => id !== dragId);
+  ids.splice(ids.indexOf(target.dataset.id), 0, dragId);
+  commit(ops.reorder(tab, ids));
+});
+
+/* menu */
+$("menuBtn").addEventListener("click", e => { e.stopPropagation(); $("menuPop").classList.toggle("open"); });
+document.addEventListener("click", () => $("menuPop").classList.remove("open"));
+$("menuPop").addEventListener("click", async e => {
+  const a = e.target.dataset.act; if (!a) return;
+  if (a === "smaller" || a === "bigger") { fs = Math.max(14, Math.min(28, fs + (a === "bigger" ? 2 : -2))); localStorage.setItem("tm_fs", fs); document.documentElement.style.setProperty("--fs", fs + "px"); }
+  if (a === "copy") { const txt = `${tab}\n` + openOf(tab).map(t => `☐ ${t.text}${t.count > 1 ? ` (×${t.count})` : ""}`).join("\n"); try { await navigator.clipboard.writeText(txt); toast("List copied"); } catch { toast("Couldn't copy"); } }
+  if (a === "signout") signOut(auth);
+});
+document.addEventListener("keydown", e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT" && !document.activeElement.isContentEditable) { e.preventDefault(); $("addText").focus(); } });
+</script>
+</body>
+</html>

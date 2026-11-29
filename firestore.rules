@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Your task list: only you, signed in, can read or change it.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Claude inbox: Claude can drop a task in (with the inbox key);
+    // only you, signed in with that email, can read and clear it.
+    match /inbox/{email}/items/{id} {
+      allow create: if request.resource.data.key == "PASTE-YOUR-INBOX-KEY-HERE"
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() < 2000;
+      allow read, delete: if request.auth != null
+                    && request.auth.token.email != null
+                    && request.auth.token.email.lower() == email;
+    }
+  }
+}

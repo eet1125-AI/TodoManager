@@ -93,3 +93,15 @@ app/src/main/java/com/eric/todo/
 ```
 
 `app/todo-release.jks` signs every build with the same key so updates install over the old version. Keep this repo private.
+
+## Web version (computer)
+
+Open **https://eet1125-ai.github.io/armsco-updates/tasks/** and sign in with the same email and password as the phone. It is the same live list: add, check off, edit (click the text), drag ⠿ to reorder, ☀ sends to To Do Today, ⇄ moves between Business and Personal, ! marks urgent, ✕ deletes (with Undo). Press **/** to jump to the add box. The page itself is public, but your tasks only show after you sign in.
+
+The web page lives in `web/index.html`; pushing a change there publishes it (workflow "Publish web version", uses the UPDATES_TOKEN secret).
+
+## Claude inbox
+
+Claude can add tasks for you: it adds a file to `inbox/` in this repo, the "Claude inbox" workflow sends each task to Firebase (`inbox/<your email>/items`), and the phone, tablet or web page, whichever is open first, moves it into Business, Personal or To Do Today. The inbox id becomes the task id, so a task never shows up twice.
+
+One-time setup: your sync email in `inbox/owner.txt`, and the rules in `firestore.rules` published in Firebase → Firestore → Rules.
