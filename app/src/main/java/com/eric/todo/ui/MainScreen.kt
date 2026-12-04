@@ -471,7 +471,7 @@ private fun TaskLabel(task: Task, modifier: Modifier, onTodayTab: Boolean = fals
     val chipSize = (LocalTextSize.current * 0.65f).coerceIn(11f, 15f).sp
     Column(modifier.padding(vertical = if (LocalTextSize.current < 20) 2.dp else 6.dp)) {
         Text(task.text, style = taskTextStyle(), color = MaterialTheme.colorScheme.onSurface)
-        if (task.urgent || task.count > 1 || onTodayTab || task.today || (task.alarmAt > 0 && !task.done)) {
+        if (task.urgent || task.count > 1 || onTodayTab || task.today || (task.alarmAt > 0 && !task.done) || task.attachments.isNotEmpty()) {
             Spacer(Modifier.height(if (LocalTextSize.current < 20) 3.dp else 6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onTodayTab) {
@@ -490,6 +490,7 @@ private fun TaskLabel(task: Task, modifier: Modifier, onTodayTab: Boolean = fals
                 }
                 CountBadge(task.count)
                 AlarmChip(task)
+                AttachChip(task, chipSize.value)
             }
         }
     }
@@ -501,6 +502,8 @@ private fun TaskMenu(task: Task, onTodayTab: Boolean = false, onEdit: () -> Unit
     var open by remember { mutableStateOf(false) }
     var pickAlarm by remember { mutableStateOf(false) }
     if (pickAlarm) AlarmPickerDialog(task) { pickAlarm = false }
+    var files by remember { mutableStateOf(false) }
+    if (files) AttachmentsDialog(task.id) { files = false }
     val other = if (task.list == BUSINESS) PERSONAL else BUSINESS
     Box {
         val compact = LocalTextSize.current < 20
@@ -509,6 +512,9 @@ private fun TaskMenu(task: Task, onTodayTab: Boolean = false, onEdit: () -> Unit
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             BigMenuItem("Edit") { open = false; onEdit() }
+            BigMenuItem(if (task.attachments.isEmpty()) "📎 Attach file or photo…" else "📎 Attachments (${task.attachments.size})") {
+                open = false; files = true
+            }
             if (!task.done) {
                 BigMenuItem(if (task.alarmAt > 0) "⏰ Change alarm (${alarmLabel(task.alarmAt)})" else "⏰ Set alarm…") {
                     open = false; pickAlarm = true
@@ -580,6 +586,15 @@ private fun EditDialog(task: Task, onDismiss: () -> Unit, onDelete: () -> Unit) 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (live.alarmAt > 0) "⏰ " + alarmLabel(live.alarmAt) else "⏰ No alarm", fontSize = 20.sp, modifier = Modifier.weight(1f))
                         TextButton(onClick = { pick = true }) { Text(if (live.alarmAt > 0) "Change" else "Set alarm", fontSize = 17.sp) }
+                    }
+                }
+                run {
+                    val live = TaskStore.tasks.collectAsState().value.firstOrNull { it.id == task.id } ?: task
+                    var files by remember(task.id) { mutableStateOf(false) }
+                    if (files) AttachmentsDialog(task.id) { files = false }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (live.attachments.isEmpty()) "📎 No attachments" else "📎 ${live.attachments.size} attached", fontSize = 20.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { files = true }) { Text(if (live.attachments.isEmpty()) "Add" else "Open", fontSize = 17.sp) }
                     }
                 }
                 TextButton(onClick = onDelete) { Text("Delete task", color = MaterialTheme.colorScheme.error, fontSize = 17.sp) }

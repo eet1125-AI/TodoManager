@@ -65,6 +65,19 @@ h2 button{margin-left:auto;font-size:14px;min-height:36px}
 .menu-pop{position:absolute;right:0;top:48px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;display:none;min-width:200px;z-index:5;box-shadow:0 8px 30px rgba(0,0,0,.15)}
 .menu-pop.open{display:block}.menu-pop button{display:block;width:100%;text-align:left;min-height:42px;border:0;background:none;padding:0 12px;border-radius:8px;cursor:pointer}
 .menu-pop button:hover{background:var(--bg)}.menu-pop .who{font-size:13px;color:var(--mute);padding:6px 12px}
+.ic.files{width:auto;min-width:40px;padding:0 6px;font-size:15px;white-space:nowrap}.ic.files.has{color:var(--ink);font-weight:800}
+.item.filedrop{box-shadow:inset 0 0 0 3px var(--accent)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:8;padding:16px}
+.sheet.open{display:flex}
+.panel{background:var(--card);border-radius:16px;width:min(560px,100%);max-height:88vh;overflow:auto;padding:20px}
+.panel h3{margin:0 0 4px;font-size:22px}.panel .for{color:var(--mute);margin:0 0 14px;overflow-wrap:anywhere}
+.file{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px;margin-bottom:8px}
+.file a{flex:1;color:var(--ink);text-decoration:none;font-weight:600;overflow-wrap:anywhere;padding:8px 0}
+.file a:hover{color:var(--accent)}.file small{color:var(--mute);font-weight:400;display:block}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--mute);margin:10px 0}
+.drop.on{border-color:var(--accent);color:var(--ink)}
+.pstat{min-height:22px;font-size:14px;margin:6px 0}.pstat.bad{color:#d33}
+.prow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 @media(max-width:600px){h1{font-size:24px}.grip{display:none}.ic{width:36px}.tag{display:none}}
 @media(prefers-reduced-motion:no-preference){.item{transition:background .2s}}
 </style>
@@ -109,6 +122,19 @@ h2 button{margin-left:auto;font-size:14px;min-height:36px}
   <h2 id="doneHead" hidden>Done <span id="doneN"></span><button class="btn" id="clearDone">Clear done</button></h2>
   <ul class="list" id="doneList"></ul>
 </div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+  <div class="panel">
+    <h3 id="pTitle">📎 Attachments</h3>
+    <p class="for" id="pFor"></p>
+    <div id="pFiles"></div>
+    <div class="drop" id="pDrop">Drop files here (Word, PDF, pictures, emails saved as PDF, anything)</div>
+    <div class="pstat" id="pStat"></div>
+    <div class="prow">
+      <label class="btn primary" style="display:inline-flex;align-items:center">Add files<input type="file" id="pInput" multiple hidden></label>
+      <button class="btn" id="pClose">Done</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
 
 <script type="module">
@@ -149,6 +175,9 @@ function parse(json) {
       done: !!o.done, count: Math.max(1, o.count || 1), urgent: !!o.urgent,
       created_at: o.created_at || 0, done_at: o.done_at || 0, updated_at: o.updated_at || 0,
       today: !!o.today, today_rank: o.today_rank || 0, alarm_at: o.alarm_at || 0,
+      attachments: Array.isArray(o.attachments) ? o.attachments.filter(a => a && a.id).map(a => ({
+        id: String(a.id), name: String(a.name || "File"), mime: String(a.mime || ""), size: +a.size || 0,
+        link: String(a.link || `https://drive.google.com/file/d/${a.id}/view`), added_at: +a.added_at || 0 })) : [],
     })),
     deleted: r.deleted || {}, order_changed_at: r.order_changed_at || 0,
   };
@@ -194,6 +223,8 @@ const newTask = (text, list, today, all) => ({ id: uuid(), text, list, done: fal
   created_at: Date.now(), done_at: 0, updated_at: 0, today, today_rank: today ? nextRank(all) : 0 });
 
 const ops = {
+  attach: (id, a) => all => all.map(t => t.id === id && !(t.attachments || []).some(x => x.id === a.id) ? { ...t, attachments: [...(t.attachments || []), a] } : t),
+  unattach: (id, fid) => all => all.map(t => t.id === id ? { ...t, attachments: (t.attachments || []).filter(x => x.id !== fid) } : t),
   add: (text, list, today) => all => [newTask(text, list, today, all), ...all],
   setDone: (id, done) => all => {
     const it = all.find(t => t.id === id); if (!it) return all;
@@ -246,6 +277,7 @@ function row(t, isDone) {
     <button class="ic${t.alarm_at > 0 ? " on" : ""}" data-act="alarm" title="Set alarm">⏰</button>
     <button class="ic${t.urgent ? " on" : ""}" data-act="urgent" title="Mark urgent">!</button>
     <button class="ic" data-act="move" title="Move to ${other}">⇄</button>`}
+    <button class="ic files${(t.attachments || []).length ? " has" : ""}" data-act="files" title="Attachments (or drop files here)">📎${(t.attachments || []).length ? " " + t.attachments.length : ""}</button>
     <button class="ic" data-act="del" title="Delete">✕</button></li>`;
 }
 const search = () => clean($("search").value).toLowerCase();
@@ -286,6 +318,7 @@ function listen() {
   unsub = onSnapshot(doc(db, "users", user.uid, "todo", "state"), snap => {
     state = snap.exists() ? parse(snap.data().json) : { tasks: [], deleted: {}, order_changed_at: 0 };
     if (!document.querySelector('.txt[contenteditable="true"]')) render();
+    renderFiles();
     setStatus(snap.metadata.fromCache ? "Offline" : "Up to date", snap.metadata.fromCache ? "" : "ok");
   }, e => {
     if (/not.?found|does not exist/i.test(e.code + e.message) && dbName === "(default)") {
@@ -357,6 +390,7 @@ for (const ul of [$("openList"), $("doneList")]) {
       }
     }
     else if (act === "move") { const to = t.list === BUSINESS ? PERSONAL : BUSINESS; commit(ops.move(id, to)); toast(`Moved to ${to}`, () => commit(ops.move(id, t.list))); }
+    else if (act === "files") openFiles(id);
     else if (act === "del") { const idx = state.tasks.indexOf(t); commit(ops.del(id)); toast("Deleted", () => commit(ops.restore({ ...t }, idx))); }
     else if (act === "edit" && el.contentEditable !== "true") {
       el.contentEditable = "true"; el.focus();
@@ -378,6 +412,132 @@ $("clearDone").addEventListener("click", () => {
   toast("Done tasks cleared", () => commit(all => [...all, ...before.filter(b => !all.some(a => a.id === b.id))]));
 });
 $("undoBtn").addEventListener("click", () => { const f = undo; undo = null; $("toast").style.display = "none"; f?.(); });
+
+/* ---------- attachments (Google Drive) ---------- */
+// OAuth "Web application" client from Google Cloud (project eric-todo-f8143). Empty = not set up yet.
+const DRIVE_CLIENT_ID = "";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const FOLDER_NAME = "Task Manager Attachments";
+let driveToken = null, driveTokenExp = 0, tokenClient = null, folderId = null, filesFor = null;
+
+function loadGis() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+    sc.onload = res; sc.onerror = () => rej(new Error("Couldn't load Google sign-in."));
+    document.head.appendChild(sc);
+  });
+}
+async function getDriveToken() {
+  if (driveToken && Date.now() < driveTokenExp - 60000) return driveToken;
+  if (!DRIVE_CLIENT_ID) throw new Error("Google Drive isn't connected to the web page yet (setup step missing).");
+  await loadGis();
+  return new Promise((res, rej) => {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: DRIVE_CLIENT_ID, scope: DRIVE_SCOPE, login_hint: user?.email || "",
+      callback: r => {
+        if (r.error || !r.access_token) return rej(new Error("Drive access was not allowed."));
+        driveToken = r.access_token; driveTokenExp = Date.now() + (r.expires_in || 3600) * 1000; res(driveToken);
+      },
+      error_callback: e => rej(new Error(e?.type === "popup_closed" ? "Google sign-in window was closed." : "Couldn't open Google sign-in (allow pop-ups for this page).")),
+    });
+    tokenClient.requestAccessToken({ prompt: "" });
+  });
+}
+async function driveFetch(url, opts = {}) {
+  const tok = await getDriveToken();
+  const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + tok } });
+  if (r.status === 401) { driveToken = null; throw new Error("Google sign-in expired. Try again."); }
+  if (!r.ok) { const t = await r.text(); throw new Error(/accessNotConfigured|has not been used/.test(t) ? "Google Drive API isn't turned on yet (setup step missing)." : `Drive error ${r.status}`); }
+  return r.json();
+}
+async function driveFolder() {
+  if (folderId) return folderId;
+  const q = encodeURIComponent(`name = '${FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+  const found = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&spaces=drive`);
+  if (found.files?.length) return (folderId = found.files[0].id);
+  const made = await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }) });
+  return (folderId = made.id);
+}
+async function driveUpload(file, onPct) {
+  const tok = await getDriveToken();
+  const parent = await driveFolder();
+  const meta = { name: file.name || `File ${Date.now()}`, mimeType: file.type || "application/octet-stream", parents: [parent] };
+  const fd = new FormData();
+  fd.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+  fd.append("file", file);
+  const o = await new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink");
+    x.setRequestHeader("Authorization", "Bearer " + tok);
+    x.upload.onprogress = e => e.lengthComputable && onPct(Math.round(e.loaded * 100 / e.total));
+    x.onload = () => x.status >= 200 && x.status < 300 ? res(JSON.parse(x.responseText)) :
+      rej(new Error(x.status === 403 && /storageQuota/.test(x.responseText) ? "Your Google Drive is full." : `Upload failed (Drive error ${x.status})`));
+    x.onerror = () => rej(new Error("Upload failed (no connection?)"));
+    x.send(fd);
+  });
+  return { id: o.id, name: o.name || meta.name, mime: o.mimeType || meta.mimeType, size: +o.size || file.size || 0,
+           link: o.webViewLink || `https://drive.google.com/file/d/${o.id}/view`, added_at: Date.now() };
+}
+const fileIcon = (m, n) => { const e = (n.split(".").pop() || "").toLowerCase();
+  return m.startsWith("image/") ? "🖼" : (m === "application/pdf" || e === "pdf") ? "📕" : (/word/.test(m) || /^docx?$/.test(e)) ? "📘"
+    : (/sheet|excel/.test(m) || /^(xlsx?|csv)$/.test(e)) ? "📗" : m.startsWith("video/") ? "🎬" : m.startsWith("audio/") ? "🎵" : "📄"; };
+const sizeLabel = b => !b ? "" : b < 1024 ? b + " B" : b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB";
+function pStat(msg, bad) { $("pStat").textContent = msg || ""; $("pStat").className = "pstat" + (bad ? " bad" : ""); }
+function renderFiles() {
+  if (!filesFor) return;
+  const t = state.tasks.find(x => x.id === filesFor);
+  if (!t) { closeFiles(); return; }
+  $("pFor").textContent = t.text;
+  const list = t.attachments || [];
+  $("pFiles").innerHTML = list.length ? list.map(a => `<div class="file"><span style="font-size:22px">${fileIcon(a.mime, a.name)}</span>
+      <a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.name)}<small>${esc([sizeLabel(a.size), "opens in Google Drive"].filter(Boolean).join(" · "))}</small></a>
+      <button class="ic" data-fid="${esc(a.id)}" title="Remove from task">✕</button></div>`).join("")
+    : `<p style="color:var(--mute);margin:0">No files yet. Files are kept in your Google Drive, folder "${FOLDER_NAME}".</p>`;
+}
+function openFiles(id) { filesFor = id; pStat(""); renderFiles(); $("sheet").classList.add("open"); }
+function closeFiles() { filesFor = null; $("sheet").classList.remove("open"); }
+async function uploadFiles(taskId, files) {
+  files = [...files]; if (!files.length) return;
+  if (filesFor !== taskId) openFiles(taskId);
+  for (const [i, f] of files.entries()) {
+    const label = files.length > 1 ? ` ${i + 1} of ${files.length}` : "";
+    try {
+      pStat(`Uploading${label}: ${f.name}…`);
+      const a = await driveUpload(f, p => pStat(`Uploading${label}: ${f.name}… ${p}%`));
+      await commit(ops.attach(taskId, a));
+    } catch (e) { pStat("⚠ " + (e.message || "Upload failed"), true); return; }
+  }
+  pStat(files.length > 1 ? `${files.length} files added` : "File added");
+}
+$("pClose").addEventListener("click", closeFiles);
+$("sheet").addEventListener("click", e => { if (e.target === $("sheet")) closeFiles(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && filesFor) closeFiles(); });
+$("pInput").addEventListener("change", e => { const f = e.target.files; if (filesFor && f?.length) uploadFiles(filesFor, f); e.target.value = ""; });
+$("pFiles").addEventListener("click", e => {
+  const b = e.target.closest("[data-fid]"); if (!b || !filesFor) return;
+  const id = filesFor, t = state.tasks.find(x => x.id === id), a = t?.attachments?.find(x => x.id === b.dataset.fid); if (!a) return;
+  commit(ops.unattach(id, a.id));
+  toast(`Removed ${a.name} (still in your Drive)`, () => commit(ops.attach(id, a)));
+});
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
+document.addEventListener("dragover", e => {
+  if (!hasFiles(e)) return; e.preventDefault();
+  document.querySelectorAll(".filedrop").forEach(x => x.classList.remove("filedrop"));
+  e.target.closest?.(".item")?.classList.add("filedrop");
+  $("pDrop").classList.toggle("on", !!e.target.closest?.("#sheet"));
+});
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.querySelectorAll(".filedrop").forEach(x => x.classList.remove("filedrop")); });
+document.addEventListener("drop", e => {
+  if (!hasFiles(e)) return; e.preventDefault();
+  document.querySelectorAll(".filedrop").forEach(x => x.classList.remove("filedrop")); $("pDrop").classList.remove("on");
+  const li = e.target.closest?.(".item");
+  const target = e.target.closest?.("#sheet") ? filesFor : li?.dataset.id;
+  if (target) uploadFiles(target, e.dataTransfer.files); else toast("Drop files on a task to attach them");
+});
 
 /* drag and drop reordering */
 let dragId = null;

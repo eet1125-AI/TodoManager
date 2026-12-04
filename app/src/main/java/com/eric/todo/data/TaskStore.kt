@@ -29,6 +29,17 @@ data class Task(
     val today: Boolean = false, // also on the To Do Today list
     val todayRank: Long = 0,    // order on the To Do Today list
     val alarmAt: Long = 0,      // when the alarm rings (epoch ms); 0 = no alarm
+    val attachments: List<Attachment> = emptyList(),   // files kept in Google Drive
+)
+
+/** A file attached to a task. The file itself lives in Google Drive ("Task Manager Attachments" folder). */
+data class Attachment(
+    val id: String,       // Google Drive file id
+    val name: String,
+    val mime: String,
+    val size: Long,
+    val link: String,     // opens the file in Google Drive
+    val addedAt: Long,
 )
 
 /** What an import should do with one incoming task. */
@@ -186,6 +197,16 @@ object TaskStore {
         all.map { if (it.id == id) it.copy(today = on, todayRank = if (on) rank else 0) else it }
     }
 
+    /** Adds a file (already uploaded to Drive) to a task. */
+    fun addAttachment(context: Context, taskId: String, a: Attachment) = update(context) { all ->
+        all.map { if (it.id == taskId && it.attachments.none { x -> x.id == a.id }) it.copy(attachments = it.attachments + a) else it }
+    }
+
+    /** Takes a file off a task (the file stays in the Drive folder). */
+    fun removeAttachment(context: Context, taskId: String, fileId: String) = update(context) { all ->
+        all.map { if (it.id == taskId && it.attachments.any { x -> x.id == fileId }) it.copy(attachments = it.attachments.filter { x -> x.id != fileId }) else it }
+    }
+
     /** Sets (or clears, with 0) a task's alarm. Snooze = a new time. */
     fun setAlarm(context: Context, id: String, at: Long) = update(context) { all ->
         all.map { if (it.id == id && it.alarmAt != at) it.copy(alarmAt = at) else it }
@@ -266,6 +287,7 @@ object TaskStore {
                 count = it.count + drop.count,
                 urgent = it.urgent || drop.urgent,
                 text = keepText?.let(::cleanText)?.ifEmpty { null } ?: it.text,
+                attachments = it.attachments + drop.attachments.filter { d -> it.attachments.none { x -> x.id == d.id } },
             ) else it
         }
     }
@@ -346,6 +368,16 @@ object TaskStore {
                 today = o.optBoolean("today"),
                 todayRank = o.optLong("today_rank"),
                 alarmAt = o.optLong("alarm_at"),
+                attachments = o.optJSONArray("attachments")?.let { a ->
+                    (0 until a.length()).mapNotNull { j ->
+                        val x = a.optJSONObject(j) ?: return@mapNotNull null
+                        val fid = x.optString("id")
+                        if (fid.isEmpty()) null else Attachment(
+                            id = fid, name = x.optString("name", "File"), mime = x.optString("mime"),
+                            size = x.optLong("size"), link = x.optString("link"), addedAt = x.optLong("added_at"),
+                        )
+                    }
+                } ?: emptyList(),
             )
         }.filter { it.text.isNotBlank() }
     }
@@ -369,7 +401,13 @@ object TaskStore {
                     .put("updated_at", it.updatedAt)
                     .put("today", it.today)
                     .put("today_rank", it.todayRank)
-                    .put("alarm_at", it.alarmAt))
+                    .put("alarm_at", it.alarmAt)
+                    .put("attachments", JSONArray().apply {
+                        it.attachments.forEach { a ->
+                            put(JSONObject().put("id", a.id).put("name", a.name).put("mime", a.mime)
+                                .put("size", a.size).put("link", a.link).put("added_at", a.addedAt))
+                        }
+                    }))
             }
         }).toString(2)
 }
