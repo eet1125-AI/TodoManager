@@ -85,6 +85,7 @@ import com.eric.todo.R
 import com.eric.todo.data.BUSINESS
 import com.eric.todo.data.PERSONAL
 import com.eric.todo.data.TODAY
+import com.eric.todo.data.ONE_DAY
 import com.eric.todo.data.Task
 import com.eric.todo.data.TaskStore
 import kotlinx.coroutines.launch
@@ -111,8 +112,10 @@ fun MainScreen(
     val haptic = LocalHapticFeedback.current
 
     val isToday = currentList == TODAY
-    val storeOpen = if (isToday) TaskStore.todayOpen(tasks) else tasks.filter { it.list == currentList && !it.done }
-    val done = if (isToday) TaskStore.todayDone(tasks) else tasks.filter { it.list == currentList && it.done }
+    val isOneDay = currentList == ONE_DAY
+    val mixed = isToday || isOneDay        // tabs that show Business and Personal tasks together
+    val storeOpen = TaskStore.openIn(tasks, currentList)
+    val done = TaskStore.doneIn(tasks, currentList)
     var open by remember { mutableStateOf(storeOpen) }
     LaunchedEffect(storeOpen) { open = storeOpen }
 
@@ -141,6 +144,7 @@ fun MainScreen(
         if (newText.isNotBlank()) {
             // Typed on the Today tab: goes on Business and Today (use ⋮ to move it to Personal).
             if (isToday) TaskStore.add(context, newText, BUSINESS, today = true)
+            else if (isOneDay) TaskStore.add(context, newText, BUSINESS, oneDay = true)
             else TaskStore.add(context, newText, currentList)
             newText = ""
             scope.launch { listState.animateScrollToItem(0) }
@@ -229,7 +233,7 @@ fun MainScreen(
                 OutlinedTextField(
                     value = newText,
                     onValueChange = { newText = it },
-                    placeholder = { Text(if (isToday) "Add to today…" else "Add to ${currentList.lowercase()}…", fontSize = 20.sp) },
+                    placeholder = { Text(when { isToday -> "Add to today…"; isOneDay -> "Something to do one day…"; else -> "Add to ${currentList.lowercase()}…" }, fontSize = 20.sp) },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp),
                     singleLine = false,
                     maxLines = 3,
@@ -249,9 +253,10 @@ fun MainScreen(
         Column(Modifier.padding(pad).fillMaxSize()) {
             ListTabs(
                 current = currentList,
-                businessCount = tasks.count { it.list == BUSINESS && !it.done },
-                personalCount = tasks.count { it.list == PERSONAL && !it.done },
-                todayCount = tasks.count { it.today && !it.done },
+                businessCount = TaskStore.openIn(tasks, BUSINESS).size,
+                personalCount = TaskStore.openIn(tasks, PERSONAL).size,
+                todayCount = TaskStore.openIn(tasks, TODAY).size,
+                oneDayCount = TaskStore.openIn(tasks, ONE_DAY).size,
                 onSelect = onSwitchList,
             )
 
@@ -264,10 +269,11 @@ fun MainScreen(
                 if (open.isEmpty()) {
                     item(key = "empty") {
                         Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (isToday) "Nothing to do today yet" else "Nothing on your ${currentList.lowercase()} list", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text(when { isToday -> "Nothing to do today yet"; isOneDay -> "Nothing parked for one day"; else -> "Nothing on your ${currentList.lowercase()} list" }, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 if (isToday) "On the Business or Personal list, tap the ☀ on any task to send it here."
+                                else if (isOneDay) "Type something you'd like to do one day, or use ⋮ → Move to One Day on any task. It leaves your Business/Personal list until you bring it back."
                                 else "Type a task below, or tap Add notes to paste a list or take a picture of one.",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -312,9 +318,9 @@ fun MainScreen(
                                         .padding(horizontal = 8.dp, vertical = handlePad)
                                         .size(if (ts < 20) 22.dp else 28.dp),
                                 )
-                                BigCheck(checked = false, color = listColor(if (isToday) task.list else currentList)) { complete(task) }
+                                BigCheck(checked = false, color = listColor(if (mixed) task.list else currentList)) { complete(task) }
                                 Spacer(Modifier.width(12.dp))
-                                TaskLabel(task, Modifier.weight(1f).clickable { editing = task }, onTodayTab = isToday)
+                                TaskLabel(task, Modifier.weight(1f).clickable { editing = task }, onTodayTab = mixed)
                                 TodayButton(task)
                                 TaskMenu(task, onTodayTab = isToday, onEdit = { editing = task }, onDelete = { delete(task) })
                             }
@@ -358,7 +364,7 @@ fun MainScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Spacer(Modifier.width(40.dp))
-                                BigCheck(checked = true, color = listColor(if (isToday) task.list else currentList)) { TaskStore.setDone(context, task.id, false) }
+                                BigCheck(checked = true, color = listColor(if (mixed) task.list else currentList)) { TaskStore.setDone(context, task.id, false) }
                                 Spacer(Modifier.width(12.dp))
                                 Text(
                                     task.text,
@@ -386,29 +392,38 @@ fun BigMenuItem(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ListTabs(current: String, businessCount: Int, personalCount: Int, todayCount: Int, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Triple(BUSINESS, "BUSINESS", businessCount), Triple(PERSONAL, "PERSONAL", personalCount), Triple(TODAY, "TO DO TODAY", todayCount))
-            .forEach { (name, label, count) ->
-                val selected = name == current
-                val color = listColor(name)
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .height(68.dp)
-                        .background(if (selected) color else MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
-                        .border(2.dp, color, RoundedCornerShape(16.dp))
-                        .clickable { onSelect(name) }
-                        .padding(horizontal = 4.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    val fg = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface
-                    Text(label, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text("$count", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = fg)
-                }
+private fun ListTabs(current: String, businessCount: Int, personalCount: Int, todayCount: Int, oneDayCount: Int, onSelect: (String) -> Unit) {
+    // Four even tabs: small label on top, count underneath. Filled = the tab you're on.
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        listOf(
+            Triple(BUSINESS, "BUSINESS", businessCount),
+            Triple(PERSONAL, "PERSONAL", personalCount),
+            Triple(TODAY, "TODAY", todayCount),
+            Triple(ONE_DAY, "ONE DAY", oneDayCount),
+        ).forEach { (name, label, count) ->
+            val selected = name == current
+            val color = listColor(name)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .height(54.dp)
+                    .background(if (selected) color else MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                    .border(1.5.dp, color, RoundedCornerShape(12.dp))
+                    .clickable { onSelect(name) },
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val fg = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface
+                Text(
+                    label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (selected) fg else color,
+                    letterSpacing = 0.6.sp, maxLines = 1, softWrap = false,
+                )
+                Text("$count", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = fg, lineHeight = 20.sp)
             }
+        }
     }
 }
 
@@ -518,6 +533,9 @@ private fun TaskMenu(task: Task, onTodayTab: Boolean = false, onEdit: () -> Unit
             if (!task.done) {
                 BigMenuItem(if (task.alarmAt > 0) "⏰ Change alarm (${alarmLabel(task.alarmAt)})" else "⏰ Set alarm…") {
                     open = false; pickAlarm = true
+                }
+                BigMenuItem(if (task.oneDay) "Back to ${task.list} list" else "Move to One Day") {
+                    open = false; TaskStore.setOneDay(context, task.id, !task.oneDay)
                 }
                 BigMenuItem(if (task.today) "Take off To Do Today" else "Send to To Do Today") {
                     open = false; TaskStore.setToday(context, task.id, !task.today)

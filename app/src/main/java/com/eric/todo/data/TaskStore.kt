@@ -14,6 +14,8 @@ const val BUSINESS = "Business"
 const val PERSONAL = "Personal"
 /** Not a real list: tasks from Business or Personal marked to get done today. */
 const val TODAY = "Today"
+/** Not a real list either: tasks parked for "one day" (no deadline). They leave Business/Personal until moved back. */
+const val ONE_DAY = "One Day"
 val LISTS = listOf(BUSINESS, PERSONAL)
 
 data class Task(
@@ -29,6 +31,7 @@ data class Task(
     val today: Boolean = false, // also on the To Do Today list
     val todayRank: Long = 0,    // order on the To Do Today list
     val alarmAt: Long = 0,      // when the alarm rings (epoch ms); 0 = no alarm
+    val oneDay: Boolean = false, // parked on the One Day list (hidden from Business/Personal)
     val attachments: List<Attachment> = emptyList(),   // files kept in Google Drive
 )
 
@@ -76,8 +79,30 @@ object TaskStore {
         return _tasks.value
     }
 
-    fun open(context: Context, list: String): List<Task> =
-        if (list == TODAY) todayOpen(all(context)) else all(context).filter { it.list == list && !it.done }
+    fun open(context: Context, list: String): List<Task> = openIn(all(context), list)
+
+    /** Open tasks shown on a tab: Business, Personal, Today or One Day. */
+    fun openIn(all: List<Task>, list: String): List<Task> = when (list) {
+        TODAY -> todayOpen(all)
+        ONE_DAY -> all.filter { it.oneDay && !it.done }
+        else -> all.filter { it.list == list && !it.done && !it.oneDay }
+    }
+
+    /** Finished tasks shown under Done on a tab. */
+    fun doneIn(all: List<Task>, list: String): List<Task> = when (list) {
+        TODAY -> todayDone(all)
+        ONE_DAY -> all.filter { it.oneDay && it.done }.sortedByDescending { it.doneAt }
+        else -> all.filter { it.list == list && it.done }
+    }
+
+    /** Parks a task on One Day (off Today too), or brings it back to its own list. */
+    fun setOneDay(context: Context, id: String, on: Boolean) = update(context) { all ->
+        all.map {
+            if (it.id != id) it
+            else if (on) it.copy(oneDay = true, today = false, todayRank = 0)
+            else it.copy(oneDay = false)
+        }
+    }
 
     @Synchronized
     private fun update(context: Context, transform: (List<Task>) -> List<Task>) {
@@ -149,12 +174,12 @@ object TaskStore {
 
     fun stateJson(state: SyncState): String = toJson(state.tasks, state.deleted, state.orderChangedAt)
 
-    fun add(context: Context, text: String, list: String, urgent: Boolean = false, today: Boolean = false) {
+    fun add(context: Context, text: String, list: String, urgent: Boolean = false, today: Boolean = false, oneDay: Boolean = false) {
         val t = cleanText(text)
         if (t.isEmpty()) return
         update(context) { all ->
             val rank = if (today) nextTodayRank(all) else 0
-            listOf(Task(newId(), t, list, urgent = urgent, today = today, todayRank = rank)) + all   // new ones go on top
+            listOf(Task(newId(), t, list, urgent = urgent, today = today, todayRank = rank, oneDay = oneDay)) + all   // new ones go on top
         }
     }
 
@@ -170,7 +195,8 @@ object TaskStore {
         val target = if (list.equals(PERSONAL, true)) PERSONAL else BUSINESS
         update(context) { all ->
             val rank = if (today) nextTodayRank(all) else 0
-            listOf(Task(id, t, target, urgent = urgent, today = today, todayRank = rank)) + all
+            val oneDay = !today && (list.equals(ONE_DAY, true) || list.equals("someday", true))
+            listOf(Task(id, t, target, urgent = urgent, today = today, todayRank = rank, oneDay = oneDay)) + all
         }
         return true
     }
@@ -194,7 +220,8 @@ object TaskStore {
     /** Puts a task on (or takes it off) To Do Today. It stays in its own list either way. */
     fun setToday(context: Context, id: String, on: Boolean) = update(context) { all ->
         val rank = nextTodayRank(all)
-        all.map { if (it.id == id) it.copy(today = on, todayRank = if (on) rank else 0) else it }
+        // Sending a One Day task to Today brings it back onto its list.
+        all.map { if (it.id == id) it.copy(today = on, todayRank = if (on) rank else 0, oneDay = if (on) false else it.oneDay) else it }
     }
 
     /** Adds a file (already uploaded to Drive) to a task. */
@@ -275,7 +302,8 @@ object TaskStore {
     }
 
     fun clearDone(context: Context, list: String) = update(context) { all ->
-        if (list == TODAY) all.map { if (it.done && it.today) it.copy(today = false, todayRank = 0) else it }   // stay done in their own list
+        if (list == ONE_DAY) all.map { if (it.done && it.oneDay) it.copy(oneDay = false) else it }   // stay done in their own list
+        else if (list == TODAY) all.map { if (it.done && it.today) it.copy(today = false, todayRank = 0) else it }   // stay done in their own list
         else all.filter { !(it.done && it.list == list) }
     }
 
@@ -294,7 +322,19 @@ object TaskStore {
 
     /** Sets the order of one list's open tasks (from drag and drop). */
     fun reorder(context: Context, listName: String, openIds: List<String>) {
-        if (listName == TODAY) reorderToday(context, openIds) else reorderList(context, listName, openIds)
+        when (listName) {
+            TODAY -> reorderToday(context, openIds)
+            ONE_DAY -> reorderSubset(context, openIds)
+            else -> reorderList(context, listName, openIds)
+        }
+    }
+
+    /** Puts [ids] in this order, using the same slots they already hold in the full list. */
+    private fun reorderSubset(context: Context, ids: List<String>) = update(context) { all ->
+        val set = ids.toSet()
+        val byId = all.associateBy { it.id }
+        val queue = ArrayDeque(ids.mapNotNull { byId[it] })
+        all.map { if (it.id in set && queue.isNotEmpty()) queue.removeFirst() else it }
     }
 
     private fun reorderList(context: Context, listName: String, openIds: List<String>) = update(context) { all ->
@@ -319,8 +359,8 @@ object TaskStore {
     fun replaceAll(context: Context, tasks: List<Task>) = update(context) { tasks }
 
     fun shareText(listName: String): String = buildString {
-        val open = if (listName == TODAY) todayOpen(_tasks.value) else _tasks.value.filter { it.list == listName && !it.done }
-        append(if (listName == TODAY) "TO DO TODAY\n" else listName.uppercase() + " TASKS\n")
+        val open = openIn(_tasks.value, listName)
+        append(when (listName) { TODAY -> "TO DO TODAY\n"; ONE_DAY -> "ONE DAY\n"; else -> listName.uppercase() + " TASKS\n" })
         open.forEachIndexed { i, t ->
             append("${i + 1}. ☐ ").append(t.text)
             if (t.urgent) append(" – URGENT")
@@ -368,6 +408,7 @@ object TaskStore {
                 today = o.optBoolean("today"),
                 todayRank = o.optLong("today_rank"),
                 alarmAt = o.optLong("alarm_at"),
+                oneDay = o.optBoolean("one_day"),
                 attachments = o.optJSONArray("attachments")?.let { a ->
                     (0 until a.length()).mapNotNull { j ->
                         val x = a.optJSONObject(j) ?: return@mapNotNull null
@@ -402,6 +443,7 @@ object TaskStore {
                     .put("today", it.today)
                     .put("today_rank", it.todayRank)
                     .put("alarm_at", it.alarmAt)
+                    .put("one_day", it.oneDay)
                     .put("attachments", JSONArray().apply {
                         it.attachments.forEach { a ->
                             put(JSONObject().put("id", a.id).put("name", a.name).put("mime", a.mime)

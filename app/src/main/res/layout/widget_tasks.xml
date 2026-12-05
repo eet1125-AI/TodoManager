@@ -22,7 +22,7 @@
             android:maxLines="2"
             android:text="BUSINESS"
             android:textColor="#FF000000"
-            android:textSize="14sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -36,7 +36,7 @@
             android:maxLines="2"
             android:text="PERSONAL"
             android:textColor="#FFFFFFFF"
-            android:textSize="14sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -50,7 +50,21 @@
             android:maxLines="2"
             android:text="TODAY"
             android:textColor="#FFFFFFFF"
-            android:textSize="14sp"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tab_oneday"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/tab_off"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="ONE DAY"
+            android:textColor="#FFFFFFFF"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <ImageView

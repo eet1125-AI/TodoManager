@@ -19,6 +19,7 @@ val BusinessBlue = Color(0xFF4FA8FF)
 val PersonalGreen = Color(0xFF4CD08A)
 val UrgentRed = Color(0xFFFF5C61)
 val TodayOrange = Color(0xFFFFB020)   // To Do Today
+val OneDayTeal = Color(0xFF4DD0C8)    // One Day
 
 private val Dark = darkColorScheme(
     primary = Orange,
@@ -101,6 +102,7 @@ fun TodoTheme(light: Boolean, textSize: Int, wallpaper: Boolean = true, content:
 fun listColor(list: String) = when (list) {
     com.eric.todo.data.PERSONAL -> PersonalGreen
     com.eric.todo.data.TODAY -> TodayOrange
+    com.eric.todo.data.ONE_DAY -> OneDayTeal
     else -> BusinessBlue
 }
 

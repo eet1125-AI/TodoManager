@@ -27,7 +27,7 @@ h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;flex:1}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn:focus-visible,input:focus-visible,.ic:focus-visible,.tab:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:2px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.tab{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px}
+.tab{flex:1 1 0;justify-content:center;font-size:14px;letter-spacing:.3px;min-height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px}
 .tab .n{font-size:13px;background:var(--line);border-radius:20px;padding:1px 8px}
 .tab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .tab[aria-selected=true] .n{background:rgba(255,255,255,.25)}
@@ -153,7 +153,7 @@ const auth = getAuth(app);
 let dbName = localStorage.getItem("tm_db") || "(default)";
 let db = getFirestore(app, dbName);
 
-const BUSINESS = "Business", PERSONAL = "Personal", TODAY = "Today";
+const BUSINESS = "Business", PERSONAL = "Personal", TODAY = "Today", ONE_DAY = "One Day";
 const KEEP_DEL = 120 * 24 * 3600 * 1000;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -174,7 +174,7 @@ function parse(json) {
       id: o.id || uuid(), text: o.text || "", list: o.list === PERSONAL ? PERSONAL : BUSINESS,
       done: !!o.done, count: Math.max(1, o.count || 1), urgent: !!o.urgent,
       created_at: o.created_at || 0, done_at: o.done_at || 0, updated_at: o.updated_at || 0,
-      today: !!o.today, today_rank: o.today_rank || 0, alarm_at: o.alarm_at || 0,
+      today: !!o.today, today_rank: o.today_rank || 0, alarm_at: o.alarm_at || 0, one_day: !!o.one_day,
       attachments: Array.isArray(o.attachments) ? o.attachments.filter(a => a && a.id).map(a => ({
         id: String(a.id), name: String(a.name || "File"), mime: String(a.mime || ""), size: +a.size || 0,
         link: String(a.link || `https://drive.google.com/file/d/${a.id}/view`), added_at: +a.added_at || 0 })) : [],
@@ -219,13 +219,14 @@ async function commit(transform) {
 }
 
 const nextRank = all => Math.max(0, ...all.filter(t => t.today).map(t => t.today_rank)) + 1;
-const newTask = (text, list, today, all) => ({ id: uuid(), text, list, done: false, count: 1, urgent: false,
-  created_at: Date.now(), done_at: 0, updated_at: 0, today, today_rank: today ? nextRank(all) : 0 });
+const newTask = (text, list, today, all, oneDay = false) => ({ id: uuid(), text, list, done: false, count: 1, urgent: false,
+  created_at: Date.now(), done_at: 0, updated_at: 0, today, today_rank: today ? nextRank(all) : 0, one_day: !!oneDay });
 
 const ops = {
   attach: (id, a) => all => all.map(t => t.id === id && !(t.attachments || []).some(x => x.id === a.id) ? { ...t, attachments: [...(t.attachments || []), a] } : t),
   unattach: (id, fid) => all => all.map(t => t.id === id ? { ...t, attachments: (t.attachments || []).filter(x => x.id !== fid) } : t),
-  add: (text, list, today) => all => [newTask(text, list, today, all), ...all],
+  add: (text, list, today, oneDay) => all => [newTask(text, list, today, all, oneDay), ...all],
+  oneDay: (id, on) => all => all.map(t => t.id !== id ? t : on ? { ...t, one_day: true, today: false, today_rank: 0 } : { ...t, one_day: false }),
   setDone: (id, done) => all => {
     const it = all.find(t => t.id === id); if (!it) return all;
     const rest = all.filter(t => t.id !== id);
@@ -234,32 +235,37 @@ const ops = {
   },
   edit: (id, text) => all => all.map(t => t.id === id ? { ...t, text: clean(text) || t.text } : t),
   patch: (id, p) => all => all.map(t => t.id === id ? { ...t, ...p } : t),
-  today: (id, on) => all => { const r = nextRank(all); return all.map(t => t.id === id ? { ...t, today: on, today_rank: on ? r : 0 } : t); },
+  today: (id, on) => all => { const r = nextRank(all); return all.map(t => t.id === id ? { ...t, today: on, today_rank: on ? r : 0, one_day: on ? false : t.one_day } : t); },
   move: (id, list) => all => { const it = all.find(t => t.id === id); return it ? [{ ...it, list }, ...all.filter(t => t.id !== id)] : all; },
   del: id => all => all.filter(t => t.id !== id),
   restore: (task, idx) => all => { const a = all.filter(t => t.id !== task.id); a.splice(Math.min(idx, a.length), 0, task); return a; },
-  clearDone: list => all => list === TODAY ? all.map(t => t.done && t.today ? { ...t, today: false, today_rank: 0 } : t)
+  clearDone: list => all => list === ONE_DAY ? all.map(t => t.done && t.one_day ? { ...t, one_day: false } : t)
+                          : list === TODAY ? all.map(t => t.done && t.today ? { ...t, today: false, today_rank: 0 } : t)
                                             : all.filter(t => !(t.done && t.list === list)),
   reorder: (list, ids) => all => {
+    if (list === ONE_DAY) { const by = new Map(all.map(t => [t.id, t])); const q = ids.map(id => by.get(id)).filter(Boolean); const set = new Set(ids); return all.map(t => set.has(t.id) && q.length ? q.shift() : t); }
     if (list === TODAY) { const r = new Map(ids.map((id, i) => [id, i + 1])); return all.map(t => r.has(t.id) && t.today_rank !== r.get(t.id) ? { ...t, today_rank: r.get(t.id) } : t); }
     const by = new Map(all.map(t => [t.id, t]));
-    const ord = ids.map(id => by.get(id)).filter(t => t && !t.done && t.list === list);
+    const ord = ids.map(id => by.get(id)).filter(t => t && !t.done && t.list === list && !t.one_day);
     const missing = all.filter(t => !t.done && t.list === list && !ids.includes(t.id));
     return [...ord, ...missing, ...all.filter(t => t.done || t.list !== list)];
   },
   inbox: (id, text, list, today, urgent) => (all, st) => {
     text = clean(text);
     if (!text || all.some(t => t.id === id) || st.deleted[id]) return all;
-    return [{ ...newTask(text, list === PERSONAL ? PERSONAL : BUSINESS, today, all), id, urgent }, ...all];
+    const oneDay = !today && /^(one ?day|someday)$/i.test(list || "");
+    return [{ ...newTask(text, list === PERSONAL ? PERSONAL : BUSINESS, today, all, oneDay), id, urgent }, ...all];
   },
 };
 
 /* ---------- views ---------- */
 function openOf(list, all = state.tasks) {
-  return list === TODAY ? all.filter(t => t.today && !t.done).sort((a, b) => a.today_rank - b.today_rank)
-                        : all.filter(t => t.list === list && !t.done);
+  if (list === TODAY) return all.filter(t => t.today && !t.done).sort((a, b) => a.today_rank - b.today_rank);
+  if (list === ONE_DAY) return all.filter(t => t.one_day && !t.done);
+  return all.filter(t => t.list === list && !t.done && !t.one_day);
 }
 function doneOf(list) {
+  if (list === ONE_DAY) return state.tasks.filter(t => t.one_day && t.done).sort((a, b) => b.done_at - a.done_at);
   if (list !== TODAY) return state.tasks.filter(t => t.list === list && t.done);
   const start = new Date(); start.setHours(0, 0, 0, 0);
   return state.tasks.filter(t => t.today && t.done && t.done_at >= start.getTime());
@@ -271,21 +277,22 @@ function row(t, isDone) {
     <input type="checkbox" class="chk" data-act="done" ${isDone ? "checked" : ""} aria-label="Done">
     <span class="txt" data-act="edit">${esc(t.text)}</span>
     ${t.count > 1 ? `<span class="cnt">×${t.count}</span>` : ""}
-    ${tab === TODAY || search() ? `<span class="tag">${esc(t.list)}</span>` : ""}
+    ${tab === TODAY || tab === ONE_DAY || search() ? `<span class="tag">${esc(t.list)}</span>` : ""}
     ${!isDone && t.alarm_at > 0 ? `<span class="tag" title="Alarm">⏰ ${esc(new Date(t.alarm_at).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span>` : ""}
     ${isDone ? "" : `<button class="ic${t.today ? " on" : ""}" data-act="today" title="${t.today ? "Take off" : "Send to"} To Do Today">☀</button>
     <button class="ic${t.alarm_at > 0 ? " on" : ""}" data-act="alarm" title="Set alarm">⏰</button>
     <button class="ic${t.urgent ? " on" : ""}" data-act="urgent" title="Mark urgent">!</button>
-    <button class="ic" data-act="move" title="Move to ${other}">⇄</button>`}
+    <button class="ic" data-act="move" title="Move to ${other}">⇄</button>
+    <button class="ic${t.one_day ? " on" : ""}" data-act="oneday" title="${t.one_day ? "Back to " + esc(t.list) : "Move to One Day"}">☁</button>`}
     <button class="ic files${(t.attachments || []).length ? " has" : ""}" data-act="files" title="Attachments (or drop files here)">📎${(t.attachments || []).length ? " " + t.attachments.length : ""}</button>
     <button class="ic" data-act="del" title="Delete">✕</button></li>`;
 }
 const search = () => clean($("search").value).toLowerCase();
 function render() {
-  const lists = [BUSINESS, PERSONAL, TODAY];
+  const lists = [BUSINESS, PERSONAL, TODAY, ONE_DAY];
   if (!lists.includes(tab)) tab = BUSINESS;
-  $("tabs").innerHTML = lists.map(l => `<button class="tab" role="tab" data-tab="${l}" aria-selected="${l === tab}">${l === TODAY ? "☀ To Do Today" : l}<span class="n">${openOf(l).length}</span></button>`).join("");
-  $("addText").placeholder = tab === TODAY ? "Add to To Do Today (goes in Business)…" : `Add to ${tab}…`;
+  $("tabs").innerHTML = lists.map(l => `<button class="tab" role="tab" data-tab="${l}" aria-selected="${l === tab}">${l === TODAY ? "☀ Today" : l === ONE_DAY ? "☁ One Day" : l}<span class="n">${openOf(l).length}</span></button>`).join("");
+  $("addText").placeholder = tab === TODAY ? "Add to To Do Today (goes in Business)…" : tab === ONE_DAY ? "Something to do one day (goes in Business)…" : `Add to ${tab}…`;
   const q = search();
   let open, done;
   if (q) { open = state.tasks.filter(t => !t.done && t.text.toLowerCase().includes(q)); done = state.tasks.filter(t => t.done && t.text.toLowerCase().includes(q)); }
@@ -355,7 +362,7 @@ $("addForm").addEventListener("submit", e => {
   e.preventDefault();
   const text = clean($("addText").value); if (!text) return;
   $("addText").value = "";
-  commit(ops.add(text, tab === TODAY ? BUSINESS : tab, tab === TODAY));
+  commit(ops.add(text, tab === TODAY || tab === ONE_DAY ? BUSINESS : tab, tab === TODAY, tab === ONE_DAY));
 });
 $("tabs").addEventListener("click", e => {
   const b = e.target.closest("[data-tab]"); if (!b) return;
@@ -369,6 +376,7 @@ for (const ul of [$("openList"), $("doneList")]) {
     const act = el.dataset.act;
     if (act === "done") { const d = !t.done; commit(ops.setDone(id, d)); if (d) toast("Checked off", () => commit(ops.setDone(id, false))); }
     else if (act === "today") commit(ops.today(id, !t.today));
+    else if (act === "oneday") commit(ops.oneDay(id, !t.one_day));
     else if (act === "urgent") commit(ops.patch(id, { urgent: !t.urgent }));
     else if (act === "alarm") {
       // Rings on the phone/tablet. Type a time like "2026-12-01 15:30", "15:30" (today) or leave empty to remove.

@@ -238,7 +238,7 @@ fun SettingsScreen(
             Section("Home-screen widget")
             Text(
                 "Long-press an empty spot on your home screen → Widgets → Task Manager. Drag the widget's edges to fill the whole screen. " +
-                    "Tap BUSINESS / PERSONAL / TODAY at the top of the widget to switch lists. Tap a circle to check a task off.",
+                    "Tap BUSINESS / PERSONAL / TODAY / ONE DAY at the top of the widget to switch lists. Tap a circle to check a task off.",
                 style = MaterialTheme.typography.bodyLarge,
             )
 

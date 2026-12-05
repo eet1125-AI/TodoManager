@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eric.todo.data.BUSINESS
 import com.eric.todo.data.PERSONAL
 import com.eric.todo.data.TODAY
+import com.eric.todo.data.ONE_DAY
 import com.eric.todo.data.Settings
 import com.eric.todo.data.TaskStore
 import com.eric.todo.ui.DuplicatesScreen
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
             val snackbar = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
             val currentList = values.lastList
-            val importList = if (currentList == TODAY) BUSINESS else currentList
+            val importList = if (currentList == TODAY || currentList == ONE_DAY) BUSINESS else currentList
             val cloud by CloudSync.status.collectAsStateWithLifecycle()
             val syncing = cloud is CloudSync.Status.Syncing
 
@@ -187,7 +188,7 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         // Imports go to Business or Personal (Today is a view of those two lists).
-        val defaultList = Settings.get(this).values.value.lastList.let { if (it == TODAY) BUSINESS else it }
+        val defaultList = Settings.get(this).values.value.lastList.let { if (it == TODAY || it == ONE_DAY) BUSINESS else it }
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -201,7 +202,7 @@ class MainActivity : ComponentActivity() {
                 if (uris.isNotEmpty()) vm.sharedIn(null, uris, defaultList)
             }
             else -> {
-                intent.getStringExtra(EXTRA_LIST)?.let { if (it == BUSINESS || it == PERSONAL || it == TODAY) pendingList.value = it }
+                intent.getStringExtra(EXTRA_LIST)?.let { if (it == BUSINESS || it == PERSONAL || it == TODAY || it == ONE_DAY) pendingList.value = it }
                 if (intent.getBooleanExtra(EXTRA_ADD, false)) pendingImport.value = true
             }
         }

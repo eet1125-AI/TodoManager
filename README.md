@@ -16,12 +16,20 @@ Version numbers look like **2.0.11**: 2.0 is the Task Manager generation, the la
 
 ## To Do Today
 
-Three tabs at the top: **BUSINESS**, **PERSONAL**, **TO DO TODAY**.
+Four tabs at the top: **BUSINESS**, **PERSONAL**, **TODAY** (To Do Today) and **ONE DAY**.
 - Tap the **☀** on any task (or ⋮ → Send to To Do Today) to put it on today's list. Tap it again to take it off.
 - The task stays in its own list too, marked **TODAY**, so nothing goes missing. On the Today tab each task shows whether it's Business or Personal.
 - Drag to set the order for the day. Check it off on either tab. Anything not finished stays on Today until you do it or take it off.
 - **Done** on the Today tab shows what you finished today; **Clear done** tidies it (the tasks stay done in their own lists).
 - Typing a task on the Today tab adds it to Business + Today.
+
+## One Day
+
+Fourth tab at the top: **ONE DAY**, for things you want to do some day, with no deadline.
+- ⋮ on any task → **Move to One Day**. It leaves the Business/Personal list (so those stay focused) and waits on One Day, tagged Business or Personal.
+- ⋮ → **Back to Business/Personal list** returns it. Sending a One Day task to **Today** (☀) also brings it back.
+- Typing on the One Day tab adds it as a Business task parked on One Day.
+- Web version: the ☁ button on a task does the same. Claude can send tasks there too ("add … to One Day").
 
 ## Task alarms
 
