@@ -246,7 +246,7 @@ const ops = {
     if (list === ONE_DAY) { const by = new Map(all.map(t => [t.id, t])); const q = ids.map(id => by.get(id)).filter(Boolean); const set = new Set(ids); return all.map(t => set.has(t.id) && q.length ? q.shift() : t); }
     if (list === TODAY) { const r = new Map(ids.map((id, i) => [id, i + 1])); return all.map(t => r.has(t.id) && t.today_rank !== r.get(t.id) ? { ...t, today_rank: r.get(t.id) } : t); }
     const by = new Map(all.map(t => [t.id, t]));
-    const ord = ids.map(id => by.get(id)).filter(t => t && !t.done && t.list === list && !t.one_day);
+    const ord = ids.map(id => by.get(id)).filter(t => t && !t.done && t.list === list && !t.one_day && !t.today);
     const missing = all.filter(t => !t.done && t.list === list && !ids.includes(t.id));
     return [...ord, ...missing, ...all.filter(t => t.done || t.list !== list)];
   },
@@ -262,7 +262,7 @@ const ops = {
 function openOf(list, all = state.tasks) {
   if (list === TODAY) return all.filter(t => t.today && !t.done).sort((a, b) => a.today_rank - b.today_rank);
   if (list === ONE_DAY) return all.filter(t => t.one_day && !t.done);
-  return all.filter(t => t.list === list && !t.done && !t.one_day);
+  return all.filter(t => t.list === list && !t.done && !t.one_day && !t.today);
 }
 function doneOf(list) {
   if (list === ONE_DAY) return state.tasks.filter(t => t.one_day && t.done).sort((a, b) => b.done_at - a.done_at);
@@ -279,7 +279,7 @@ function row(t, isDone) {
     ${t.count > 1 ? `<span class="cnt">×${t.count}</span>` : ""}
     ${tab === TODAY || tab === ONE_DAY || search() ? `<span class="tag">${esc(t.list)}</span>` : ""}
     ${!isDone && t.alarm_at > 0 ? `<span class="tag" title="Alarm">⏰ ${esc(new Date(t.alarm_at).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span>` : ""}
-    ${isDone ? "" : `<button class="ic${t.today ? " on" : ""}" data-act="today" title="${t.today ? "Take off" : "Send to"} To Do Today">☀</button>
+    ${isDone ? "" : `<button class="ic${t.today ? " on" : ""}" data-act="today" title="${t.today ? "Back to " + esc(t.list) : "Move to To Do Today"}">☀</button>
     <button class="ic${t.alarm_at > 0 ? " on" : ""}" data-act="alarm" title="Set alarm">⏰</button>
     <button class="ic${t.urgent ? " on" : ""}" data-act="urgent" title="Mark urgent">!</button>
     <button class="ic" data-act="move" title="Move to ${other}">⇄</button>

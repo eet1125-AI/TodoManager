@@ -85,7 +85,8 @@ object TaskStore {
     fun openIn(all: List<Task>, list: String): List<Task> = when (list) {
         TODAY -> todayOpen(all)
         ONE_DAY -> all.filter { it.oneDay && !it.done }
-        else -> all.filter { it.list == list && !it.done && !it.oneDay }
+        // Tasks sent to Today or parked on One Day leave their list until they come back.
+        else -> all.filter { it.list == list && !it.done && !it.oneDay && !it.today }
     }
 
     /** Finished tasks shown under Done on a tab. */

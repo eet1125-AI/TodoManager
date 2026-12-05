@@ -18,7 +18,7 @@ Version numbers look like **2.0.11**: 2.0 is the Task Manager generation, the la
 
 Four tabs at the top: **BUSINESS**, **PERSONAL**, **TODAY** (To Do Today) and **ONE DAY**.
 - Tap the **☀** on any task (or ⋮ → Send to To Do Today) to put it on today's list. Tap it again to take it off.
-- The task stays in its own list too, marked **TODAY**, so nothing goes missing. On the Today tab each task shows whether it's Business or Personal.
+- The task **moves off** its Business/Personal list while it's on Today, so both lists stay clean. On the Today tab each task shows whether it's Business or Personal. Tap ☀ again to send it back.
 - Drag to set the order for the day. Check it off on either tab. Anything not finished stays on Today until you do it or take it off.
 - **Done** on the Today tab shows what you finished today; **Clear done** tidies it (the tasks stay done in their own lists).
 - Typing a task on the Today tab adds it to Business + Today.

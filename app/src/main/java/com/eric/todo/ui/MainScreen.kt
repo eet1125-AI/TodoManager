@@ -272,7 +272,7 @@ fun MainScreen(
                             Text(when { isToday -> "Nothing to do today yet"; isOneDay -> "Nothing parked for one day"; else -> "Nothing on your ${currentList.lowercase()} list" }, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                if (isToday) "On the Business or Personal list, tap the ☀ on any task to send it here."
+                                if (isToday) "On the Business or Personal list, tap the ☀ on any task to move it here. Tap ☀ again (or check it off) and it leaves Today."
                                 else if (isOneDay) "Type something you'd like to do one day, or use ⋮ → Move to One Day on any task. It leaves your Business/Personal list until you bring it back."
                                 else "Type a task below, or tap Add notes to paste a list or take a picture of one.",
                                 style = MaterialTheme.typography.bodyLarge,
@@ -537,7 +537,7 @@ private fun TaskMenu(task: Task, onTodayTab: Boolean = false, onEdit: () -> Unit
                 BigMenuItem(if (task.oneDay) "Back to ${task.list} list" else "Move to One Day") {
                     open = false; TaskStore.setOneDay(context, task.id, !task.oneDay)
                 }
-                BigMenuItem(if (task.today) "Take off To Do Today" else "Send to To Do Today") {
+                BigMenuItem(if (task.today) "Back to ${task.list} list" else "Move to Today") {
                     open = false; TaskStore.setToday(context, task.id, !task.today)
                 }
                 if (onTodayTab) {
