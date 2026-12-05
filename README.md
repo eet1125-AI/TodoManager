@@ -1,4 +1,4 @@
-# Task Manager
+# To Do Manager
 
 One place for all your tasks: two lists (Business and Personal), big clear text, drag to reorder, and a home-screen widget you can stretch to fill the whole screen.
 
@@ -8,11 +8,11 @@ No account, no subscription. Tasks stay on the phone, and can sync between your 
 
 ## Install / update
 
-On your phone open **https://github.com/eet1125-AI/TaskManager/releases/latest** and tap **TaskManager.apk**. Allow "install unknown apps" the first time. New versions install over the old one and keep your tasks. The version number is at the bottom of Settings.
+On your phone open **https://github.com/eet1125-AI/TodoManager/releases/latest** and tap **ToDoManager.apk**. Allow "install unknown apps" the first time. New versions install over the old one and keep your tasks. The version number is at the bottom of Settings.
 
 ## Versions
 
-Version numbers look like **2.0.11**: 2.0 is the Task Manager generation, the last number goes up with every build. It's shown in Settings (bottom) and on the download page. (Versions 1–10 were the app's earlier "To-Do" name.)
+Version numbers look like **2.0.11**: 2.0 is the current generation, the last number goes up with every build. It's shown in Settings (bottom) and on the download page. (Versions 1–10 were called "To-Do", and later 2.0 builds were called "Task Manager". The app was renamed To Do Manager in December 2026; it updates in place and keeps your tasks.)
 
 ## To Do Today
 
@@ -69,7 +69,7 @@ When it's time:
    - **Merge all repeats** / **Keep all as new** set every repeat at once.
 4. Tap **Add N to my lists**.
 
-**From Voice Log:** open a project's to-do list → **Send to Task Manager**. It goes straight to the check screen.
+**From Voice Log:** open a project's to-do list → **Send to To Do Manager**. It goes straight to the check screen.
 
 The reader understands checkboxes (☐ ☑ [ ] [x]), bullets, numbering, "– URGENT", and headings like BUSINESS TASKS / PERSONAL TASKS. Checked-off items are marked and skipped by default.
 
@@ -91,7 +91,7 @@ With AI on, it reads **handwriting**, cleans up wording, sorts Business vs Perso
 
 ## Widget (full screen)
 
-Long-press an empty spot on the home screen → **Widgets** → **Task Manager** → drop it, then drag its edges to fill the screen. Tap **BUSINESS / PERSONAL / TODAY** in the widget to switch (each widget remembers its own list, so you can put one of each on different screens). Tap a task to check it off; the **↶** button undoes the last one. **+** opens the app. Widget text follows the app's text size.
+Long-press an empty spot on the home screen → **Widgets** → **To Do Manager** → drop it, then drag its edges to fill the screen. Tap **BUSINESS / PERSONAL / TODAY** in the widget to switch (each widget remembers its own list, so you can put one of each on different screens). Tap a task to check it off; the **↶** button undoes the last one. **+** opens the app. Widget text follows the app's text size.
 
 ## Settings
 

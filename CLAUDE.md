@@ -1,6 +1,6 @@
-# Task Manager (repo: TodoManager)
+# To Do Manager (repo: TodoManager)
 
-Eric Taylor's personal to-do app (he co-owns ARMSCO Doors & Docks, Houston). Two lists, Business and Personal, plus To Do Today and One Day tabs. It also has task alarms, a full-screen widget, photo/paste import with duplicate merging, phone and tablet sync, and a web version. `README.md` is the user manual. Read it before changing how a feature works, and update it in the same plain style when you change one.
+Eric Taylor's personal to-do app (he co-owns ARMSCO Doors & Docks, Houston). It was renamed from "Task Manager" in Dec 2026, and before that it was "To-Do". Two lists, Business and Personal, plus To Do Today and One Day tabs. It also has task alarms, a full-screen widget, photo/paste import with duplicate merging, phone and tablet sync, and a web version. `README.md` is the user manual. Read it before changing how a feature works, and update it in the same plain style when you change one.
 
 ## About Eric
 - He isn't a programmer and mostly works from his phone through Claude. Explain changes in plain words: what he will see and what he needs to tap. No jargon.
@@ -15,14 +15,16 @@ Eric Taylor's personal to-do app (he co-owns ARMSCO Doors & Docks, Houston). Two
 - Web version: one file, `web/index.html`, using the same Firebase data.
 
 ## Build and release (no local builds; GitHub does it)
-- Every push to `main` runs `./gradlew testDebugUnitTest assembleRelease`. The build publishes `TaskManager.apk` to the `latest` release and copies it to the in-app update channel (see below). **A push to main is a release to Eric's phone**, so don't push broken or half-done work to `main`.
+- Every push to `main` runs `./gradlew testDebugUnitTest assembleRelease`. The build publishes `ToDoManager.apk` to the `latest` release and copies it to the in-app update channel (see below). **A push to main is a release to Eric's phone**, so don't push broken or half-done work to `main`.
 - Version = `2.0.<GitHub run number>`, set automatically in `app/build.gradle.kts`. Don't hand-edit it.
-- In-app updates: the build uploads the APK + `version.json` to releases `task-manager` and `todo` (old To-Do installs) in the public repo `eet1125-AI/armsco-updates`, using the `UPDATES_TOKEN` secret. `update/AppUpdater.kt` reads them.
+- In-app updates: the build uploads the APK + `version.json` to releases `task-manager` and `todo` (old To-Do installs). Those channel names and `AppUpdater.APP_ID` keep the old names on purpose, because installed apps have them built in. The APK file name comes from `version.json`, so it can change freely. Uploads go to the public repo `eet1125-AI/armsco-updates`, using the `UPDATES_TOKEN` secret. `update/AppUpdater.kt` reads them.
 - Changes only under `web/**` run the "Publish web version" workflow instead. It copies the page to `armsco-updates` gh-pages, served at https://eet1125-ai.github.io/armsco-updates/tasks/.
 - After pushing, check the Actions run. If it fails, fix it before telling Eric it's done.
 
 ## Don't break these
 - Never change `applicationId`, `app/todo-release.jks`, or its signing config. If they change, new versions won't install over the old app, and reinstalling wipes his tasks.
+- Internal names that still say TaskManager (theme `Theme.TaskManager`, wake-lock tags, the `task-manager` channel) are invisible to Eric. Leave them.
+- Drive attachments folder is "To Do Manager Attachments". The app and web page find the old "Task Manager Attachments" folder and rename it once.
 - Keep `SyncMerge` behavior covered by tests when you change it. Phone + tablet data loss is the worst possible bug here.
 
 ## Adding tasks for Eric (Claude inbox)

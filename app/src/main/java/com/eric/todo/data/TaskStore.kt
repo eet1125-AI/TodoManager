@@ -35,7 +35,7 @@ data class Task(
     val attachments: List<Attachment> = emptyList(),   // files kept in Google Drive
 )
 
-/** A file attached to a task. The file itself lives in Google Drive ("Task Manager Attachments" folder). */
+/** A file attached to a task. The file itself lives in Google Drive ("To Do Manager Attachments" folder). */
 data class Attachment(
     val id: String,       // Google Drive file id
     val name: String,
@@ -384,7 +384,7 @@ object TaskStore {
     /** Reads tasks.json, a backup, or the Drive sync file (all the same format). */
     fun parseState(text: String): SyncState {
         val root = JSONObject(text)
-        require(root.has("tasks")) { "Not a Task Manager file" }
+        require(root.has("tasks")) { "Not a To Do Manager file" }
         val del = root.optJSONObject("deleted")
         val deletedMap = buildMap {
             del?.keys()?.forEach { k -> put(k, del.optLong(k)) }
@@ -425,7 +425,7 @@ object TaskStore {
     }
 
     private fun toJson(list: List<Task>, deleted: Map<String, Long>, orderChangedAt: Long): String = JSONObject()
-        .put("app", "Task Manager")
+        .put("app", "To Do Manager")
         .put("version", 2)
         .put("order_changed_at", orderChangedAt)
         .put("deleted", JSONObject().apply { deleted.forEach { (k, v) -> put(k, v) } })

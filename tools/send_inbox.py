@@ -3,7 +3,7 @@
 Claude adds a file inbox/<anything>.json to this repo:
   {"tasks": [{"text": "...", "list": "Business" | "Personal", "today": false, "urgent": false}]}
 This script sends each task to Firestore at inbox/<owner email>/items, where the
-Task Manager app and web page pick it up and move it into the right list.
+To Do Manager app and web page pick it up and move it into the right list.
 """
 import glob, json, os, sys, time, urllib.request, urllib.error, uuid
 

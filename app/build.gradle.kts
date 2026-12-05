@@ -21,7 +21,7 @@ android {
         minSdk = 29          // Android 10+
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "2.0.$buildNumber"   // Task Manager 2.0.x — shown in Settings and on the download page
+        versionName = "2.0.$buildNumber"   // To Do Manager 2.0.x — shown in Settings and on the download page
 
         // Modern phones (Samsung Galaxy, Pixel) only: keeps the download small.
         ndk { abiFilters += "arm64-v8a" }

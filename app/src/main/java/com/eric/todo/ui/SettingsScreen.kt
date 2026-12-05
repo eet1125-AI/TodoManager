@@ -95,7 +95,7 @@ fun SettingsScreen(
                 tasks.size
             }
             scope.launch {
-                snackbar.showSnackbar(result.fold({ "Restored $it tasks" }, { "That file isn't a Task Manager backup" }))
+                snackbar.showSnackbar(result.fold({ "Restored $it tasks" }, { "That file isn't a To Do Manager backup" }))
             }
         }
     }
@@ -224,7 +224,7 @@ fun SettingsScreen(
                 Button(
                     onClick = {
                         val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                        backup.launch("TaskManager-backup-$stamp.json")
+                        backup.launch("ToDoManager-backup-$stamp.json")
                     },
                     modifier = Modifier.weight(1f).height(56.dp),
                 ) { Text("Save backup", fontSize = 17.sp) }
@@ -237,13 +237,13 @@ fun SettingsScreen(
             HorizontalDivider()
             Section("Home-screen widget")
             Text(
-                "Long-press an empty spot on your home screen → Widgets → Task Manager. Drag the widget's edges to fill the whole screen. " +
+                "Long-press an empty spot on your home screen → Widgets → To Do Manager. Drag the widget's edges to fill the whole screen. " +
                     "Tap BUSINESS / PERSONAL / TODAY / ONE DAY at the top of the widget to switch lists. Tap a circle to check a task off.",
                 style = MaterialTheme.typography.bodyLarge,
             )
 
             HorizontalDivider()
-            Text("Task Manager ${BuildConfig.VERSION_NAME}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("To Do Manager ${BuildConfig.VERSION_NAME}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

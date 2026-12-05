@@ -183,7 +183,7 @@ fun MainScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("Task Manager", style = MaterialTheme.typography.titleLarge) },
+                title = { Text("To Do Manager", style = MaterialTheme.typography.titleLarge) },
                 actions = {
                     Button(
                         onClick = onImport,

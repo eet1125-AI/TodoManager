@@ -26,13 +26,15 @@ import java.net.URLEncoder
 /**
  * Task attachments in Google Drive.
  *
- * Files go into one folder in your Drive, "Task Manager Attachments". The app only asks for the
+ * Files go into one folder in your Drive, "To Do Manager Attachments" (it was "Task Manager
+ * Attachments" before the rename; that folder is found and renamed the first time). The app only asks for the
  * "drive.file" permission: it can see and change only the files it (or the web page) put there,
  * nothing else in your Drive.
  */
 object DriveFiles {
 
-    const val FOLDER_NAME = "Task Manager Attachments"
+    const val FOLDER_NAME = "To Do Manager Attachments"
+    private const val OLD_FOLDER_NAME = "Task Manager Attachments"
     private const val SCOPE = "https://www.googleapis.com/auth/drive.file"
     private const val API = "https://www.googleapis.com/drive/v3"
     private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3"
@@ -155,13 +157,14 @@ object DriveFiles {
         }
     }
 
-    /** Finds (or makes) the "Task Manager Attachments" folder. */
+    /** Finds (or makes) the "To Do Manager Attachments" folder. An old "Task Manager Attachments" folder is reused and renamed. */
     private fun folder(token: String): String {
         folderId?.let { return it }
-        val q = URLEncoder.encode("name = '$FOLDER_NAME' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", "UTF-8")
-        val find = get("$API/files?q=$q&fields=files(id)&spaces=drive", token)
-        val files = JSONObject(find).optJSONArray("files")
-        if (files != null && files.length() > 0) return files.getJSONObject(0).getString("id").also { folderId = it }
+        findFolder(token, FOLDER_NAME)?.let { return it.also { folderId = it } }
+        findFolder(token, OLD_FOLDER_NAME)?.let { old ->
+            runCatching { renameFolder(token, old) }   // keep using it even if the rename fails
+            return old.also { folderId = it }
+        }
         val c = (URL("$API/files?fields=id").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
@@ -175,6 +178,26 @@ object DriveFiles {
         c.disconnect()
         folderId = id
         return id
+    }
+
+    private fun findFolder(token: String, name: String): String? {
+        val q = URLEncoder.encode("name = '$name' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", "UTF-8")
+        val files = JSONObject(get("$API/files?q=$q&fields=files(id)&spaces=drive", token)).optJSONArray("files")
+        return if (files != null && files.length() > 0) files.getJSONObject(0).getString("id") else null
+    }
+
+    /** Renames the old attachments folder. HttpURLConnection can't send PATCH, so this uses Google's method override. */
+    private fun renameFolder(token: String, id: String) {
+        val c = (URL("$API/files/$id?fields=id").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("X-HTTP-Method-Override", "PATCH")
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        }
+        c.outputStream.use { it.write(JSONObject().put("name", FOLDER_NAME).toString().toByteArray()) }
+        check(c, "rename folder")
+        c.disconnect()
     }
 
     private fun get(url: String, token: String): String {

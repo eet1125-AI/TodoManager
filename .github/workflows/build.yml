@@ -29,22 +29,27 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk TaskManager.apk
-          ls -la TaskManager.apk
+          cp app/build/outputs/apk/release/app-release.apk ToDoManager.apk
+          ls -la ToDoManager.apk
 
       - name: Keep APK with this run
         uses: actions/upload-artifact@v4
         with:
-          name: TaskManager-apk
-          path: TaskManager.apk
+          name: ToDoManager-apk
+          path: ToDoManager.apk
 
+      # Start the download page fresh so only the newest APK (and today's date) shows.
+      - name: Remove the previous download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
       - name: Publish as latest download
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "Task Manager 2.0.${{ github.run_number }}"
-          body: "Open this page on your phone and tap **TaskManager.apk** to install or update. Version 2.0.${{ github.run_number }}."
-          files: TaskManager.apk
+          name: "To Do Manager 2.0.${{ github.run_number }}"
+          body: "Open this page on your phone and tap **ToDoManager.apk** to install or update. Version 2.0.${{ github.run_number }}."
+          files: ToDoManager.apk
           make_latest: true
 
       # One-button updates: copy this build to the public armsco-updates repository.
@@ -56,11 +61,13 @@ jobs:
           if [ -z "$UPDATES_TOKEN" ]; then echo "UPDATES_TOKEN not set - skipping in-app update publish"; exit 0; fi
           export GH_TOKEN="$UPDATES_TOKEN"
           R=eet1125-AI/armsco-updates
-          printf '{"versionCode": %s, "versionName": "2.0.%s", "notes": "", "apk": "TaskManager.apk"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" > version.json
+          printf '{"versionCode": %s, "versionName": "2.0.%s", "notes": "", "apk": "ToDoManager.apk"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" > version.json
           cat version.json
-          # "task-manager" = the update channel; "todo" = old To-Do installs, so they can update once into Task Manager.
+          # "task-manager" = the update channel (name kept on purpose: installed apps have it built in);
+          # "todo" = old To-Do installs, so they can update once. The APK file name comes from version.json.
           for TAG in task-manager todo; do
-            gh release view $TAG -R "$R" >/dev/null 2>&1 || gh release create $TAG -R "$R" --title "Task Manager" --notes "In-app updates for Task Manager. Latest: version.json"
-            gh release upload $TAG TaskManager.apk -R "$R" --clobber
+            gh release view $TAG -R "$R" >/dev/null 2>&1 || gh release create $TAG -R "$R" --title "To Do Manager" --notes "In-app updates for To Do Manager. Latest: version.json"
+            gh release edit $TAG -R "$R" --title "To Do Manager" --notes "In-app updates for To Do Manager. Latest: version.json" >/dev/null
+            gh release upload $TAG ToDoManager.apk -R "$R" --clobber
             gh release upload $TAG version.json -R "$R" --clobber
           done

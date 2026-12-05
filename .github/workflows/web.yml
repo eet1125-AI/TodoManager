@@ -26,10 +26,10 @@ jobs:
           cp web/index.html site/tasks/index.html
           touch site/.nojekyll
           cd site
-          git config user.name "Task Manager web"
+          git config user.name "To Do Manager web"
           git config user.email "web@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || git commit -qm "Task Manager web ${GITHUB_SHA::7}"
+          git diff --cached --quiet || git commit -qm "To Do Manager web ${GITHUB_SHA::7}"
           git push -q origin gh-pages
       - name: Turn on GitHub Pages (first time only)
         env:

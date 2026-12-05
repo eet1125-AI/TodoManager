@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Task Manager</title>
+<title>To Do Manager</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -84,7 +84,7 @@ h2 button{margin-left:auto;font-size:14px;min-height:36px}
 </head>
 <body>
 <div id="login" class="login" hidden>
-  <h1>Task Manager</h1>
+  <h1>To Do Manager</h1>
   <p>Sign in with the same email and password you use on your phone.</p>
   <form id="loginForm">
     <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
@@ -96,7 +96,7 @@ h2 button{margin-left:auto;font-size:14px;min-height:36px}
 
 <div id="app" class="wrap" hidden>
   <header>
-    <h1>Task Manager</h1>
+    <h1>To Do Manager</h1>
     <div class="status"><span class="dot" id="dot"></span><span id="stat">Connecting…</span></div>
     <div class="menu">
       <button class="btn" id="menuBtn" aria-haspopup="true">⋯</button>
@@ -182,7 +182,7 @@ function parse(json) {
     deleted: r.deleted || {}, order_changed_at: r.order_changed_at || 0,
   };
 }
-const toJson = s => JSON.stringify({ app: "Task Manager", version: 2, order_changed_at: s.order_changed_at, deleted: s.deleted, tasks: s.tasks });
+const toJson = s => JSON.stringify({ app: "To Do Manager", version: 2, order_changed_at: s.order_changed_at, deleted: s.deleted, tasks: s.tasks });
 const same = (a, b) => JSON.stringify({ ...a, updated_at: 0 }) === JSON.stringify({ ...b, updated_at: 0 });
 
 /* Applies one change exactly like the app's update(): stamps changed tasks, records deletions and order changes. */
@@ -425,7 +425,8 @@ $("undoBtn").addEventListener("click", () => { const f = undo; undo = null; $("t
 // OAuth "Web application" client from Google Cloud (project eric-todo-f8143). Empty = not set up yet.
 const DRIVE_CLIENT_ID = "";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-const FOLDER_NAME = "Task Manager Attachments";
+const FOLDER_NAME = "To Do Manager Attachments";
+const OLD_FOLDER_NAME = "Task Manager Attachments"; // name before the rename; found and renamed once
 let driveToken = null, driveTokenExp = 0, tokenClient = null, folderId = null, filesFor = null;
 
 function loadGis() {
@@ -462,9 +463,21 @@ async function driveFetch(url, opts = {}) {
 }
 async function driveFolder() {
   if (folderId) return folderId;
-  const q = encodeURIComponent(`name = '${FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-  const found = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&spaces=drive`);
-  if (found.files?.length) return (folderId = found.files[0].id);
+  const find = async name => {
+    const q = encodeURIComponent(`name = '${name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+    const found = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&spaces=drive`);
+    return found.files?.length ? found.files[0].id : null;
+  };
+  const current = await find(FOLDER_NAME);
+  if (current) return (folderId = current);
+  const old = await find(OLD_FOLDER_NAME);
+  if (old) {
+    try {
+      await driveFetch(`https://www.googleapis.com/drive/v3/files/${old}?fields=id`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: FOLDER_NAME }) });
+    } catch (e) { /* keep using the old folder even if the rename fails */ }
+    return (folderId = old);
+  }
   const made = await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }) });

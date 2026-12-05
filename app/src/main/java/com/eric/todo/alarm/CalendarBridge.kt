@@ -54,7 +54,7 @@ object CalendarBridge {
             val values = ContentValues().apply {
                 put(CalendarContract.Events.CALENDAR_ID, calId)
                 put(CalendarContract.Events.TITLE, PREFIX + t.text)
-                put(CalendarContract.Events.DESCRIPTION, "${t.list} task · from Task Manager")
+                put(CalendarContract.Events.DESCRIPTION, "${t.list} task · from To Do Manager")
                 put(CalendarContract.Events.DTSTART, t.alarmAt)
                 put(CalendarContract.Events.DTEND, t.alarmAt + EVENT_MINUTES * 60_000L)
                 put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
