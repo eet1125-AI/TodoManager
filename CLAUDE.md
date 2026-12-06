@@ -33,7 +33,7 @@ To put tasks in Eric's app, add a new file `inbox/<unique-name>.json` on `main`:
 {"tasks": [{"text": "Call Eddie about the PM schedule", "list": "Business", "today": false, "urgent": false}]}
 ```
 - `list` is `"Business"` or `"Personal"`. `today: true` (or `"list": "Today"`) also puts the task on To Do Today. `urgent: true` marks it urgent.
-- The relay currently sends only `text`, `list`, `today` and `urgent`. The README says Claude can add to One Day, but `tools/send_inbox.py` doesn't pass a One Day field yet, so a One Day request lands on the normal list. Tell Eric that, or add the field to both the relay and the app.
+- One Day: `"list": "One Day"` parks a Business task there. `"list": "Personal", "one_day": true` parks a Personal one. The relay sends a `one_day` flag, and for Business One Day tasks it also sends list "One Day", so app versions older than 2.0.19 still park them.
 - The "Claude inbox" workflow (`tools/send_inbox.py`, `INBOX_KEY` secret) sends the tasks to Firestore `inbox/<owner email>/items` and then deletes the delivered files. The app or web page moves them into the lists. `inbox/owner.txt` holds his sync email; don't change it.
 - Inbox-only pushes don't trigger an APK build.
 

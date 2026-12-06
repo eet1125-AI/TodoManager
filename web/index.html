@@ -250,10 +250,10 @@ const ops = {
     const missing = all.filter(t => !t.done && t.list === list && !ids.includes(t.id));
     return [...ord, ...missing, ...all.filter(t => t.done || t.list !== list)];
   },
-  inbox: (id, text, list, today, urgent) => (all, st) => {
+  inbox: (id, text, list, today, urgent, oneDayFlag) => (all, st) => {
     text = clean(text);
     if (!text || all.some(t => t.id === id) || st.deleted[id]) return all;
-    const oneDay = !today && /^(one ?day|someday)$/i.test(list || "");
+    const oneDay = !today && (!!oneDayFlag || /^(one ?day|someday)$/i.test(list || ""));
     return [{ ...newTask(text, list === PERSONAL ? PERSONAL : BUSINESS, today, all, oneDay), id, urgent }, ...all];
   },
 };
@@ -338,7 +338,7 @@ function listen() {
     for (const d of snap.docs) {
       if (d.metadata.hasPendingWrites) continue;
       const v = d.data();
-      await commit(ops.inbox(d.id, v.text, v.list, !!v.today || /^today$/i.test(v.list || ""), !!v.urgent));
+      await commit(ops.inbox(d.id, v.text, v.list, !!v.today || /^today$/i.test(v.list || ""), !!v.urgent, !!v.one_day));
       deleteDoc(d.ref).catch(() => {});
       toast(`Claude added: ${clean(v.text)}`);
     }

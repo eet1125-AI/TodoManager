@@ -189,15 +189,15 @@ object TaskStore {
      * so if the phone, tablet and web all pick it up, sync sees one task, not three.
      * Returns false if it is already here or was already deleted.
      */
-    fun addFromInbox(context: Context, id: String, text: String, list: String, today: Boolean, urgent: Boolean): Boolean {
+    fun addFromInbox(context: Context, id: String, text: String, list: String, today: Boolean, urgent: Boolean, oneDay: Boolean = false): Boolean {
         val t = cleanText(text)
         init(context)
         if (t.isEmpty() || id.isBlank() || _tasks.value.any { it.id == id } || deleted.containsKey(id)) return false
         val target = if (list.equals(PERSONAL, true)) PERSONAL else BUSINESS
         update(context) { all ->
             val rank = if (today) nextTodayRank(all) else 0
-            val oneDay = !today && (list.equals(ONE_DAY, true) || list.equals("someday", true))
-            listOf(Task(id, t, target, urgent = urgent, today = today, todayRank = rank, oneDay = oneDay)) + all
+            val parked = !today && (oneDay || list.equals(ONE_DAY, true) || list.equals("someday", true))
+            listOf(Task(id, t, target, urgent = urgent, today = today, todayRank = rank, oneDay = parked)) + all
         }
         return true
     }

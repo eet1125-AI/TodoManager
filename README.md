@@ -29,7 +29,7 @@ Fourth tab at the top: **ONE DAY**, for things you want to do some day, with no 
 - ⋮ on any task → **Move to One Day**. It leaves the Business/Personal list (so those stay focused) and waits on One Day, tagged Business or Personal.
 - ⋮ → **Back to Business/Personal list** returns it. Sending a One Day task to **Today** (☀) also brings it back.
 - Typing on the One Day tab adds it as a Business task parked on One Day.
-- Web version: the ☁ button on a task does the same. Claude can send tasks there too ("add … to One Day").
+- Web version: the ☁ button on a task does the same. Claude can send tasks there too: say "add … to One Day" (it lands as Business), or "add … to One Day, personal".
 
 ## Task alarms
 

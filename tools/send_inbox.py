@@ -36,11 +36,18 @@ def main():
             text = " ".join(str(t.get("text", "")).split())
             if not text:
                 continue
-            lst = "Personal" if str(t.get("list", "")).lower() == "personal" else "Business"
+            raw = str(t.get("list", "")).strip().lower()
+            today = bool(t.get("today")) or raw == "today"
+            # One Day: "list": "One Day" (parks a Business task), or "one_day": true with "list": "Personal"/"Business".
+            one_day = not today and (bool(t.get("one_day")) or raw.replace(" ", "").replace("_", "") in ("oneday", "someday"))
+            lst = "Personal" if raw == "personal" else "Business"
+            # Older app versions only read "list", so a Business One Day task is also sent as list "One Day".
+            sent_list = "One Day" if one_day and lst == "Business" else lst
             fields = {
                 "text": {"stringValue": text},
-                "list": {"stringValue": lst},
-                "today": {"booleanValue": bool(t.get("today")) or str(t.get("list", "")).lower() == "today"},
+                "list": {"stringValue": sent_list},
+                "today": {"booleanValue": today},
+                "one_day": {"booleanValue": one_day},
                 "urgent": {"booleanValue": bool(t.get("urgent"))},
                 "from": {"stringValue": "Claude"},
                 "sent_at": {"integerValue": str(int(time.time() * 1000))},
@@ -51,7 +58,7 @@ def main():
             for db in ("(default)", "default"):
                 try:
                     post(db, email, tid, fields)
-                    print(f"sent to {db}: [{lst}] {text}")
+                    print(f"sent to {db}: [{lst}{' / One Day' if one_day else ''}] {text}")
                     done = True
                     break
                 except urllib.error.HTTPError as e:
