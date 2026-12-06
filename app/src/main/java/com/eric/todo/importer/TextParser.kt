@@ -9,6 +9,7 @@ data class Found(
     val list: String?,       // null = use the list you're importing into
     val urgent: Boolean = false,
     val done: Boolean = false,
+    val notes: String = "",  // extra details found under the task, or the rest of a long task
 )
 
 /**
@@ -38,16 +39,30 @@ object TextParser {
     )
 
     fun parse(raw: String): List<Found> {
-        val lines = raw.replace("\r", "").split("\n").map { it.trim() }
+        val rawLines = raw.replace("\r", "").split("\n")
+        val lines = rawLines.map { it.trim() }
         val hasBullets = lines.count { it.isNotEmpty() && bulletRegex.containsMatchIn(it) && strip(it).isNotEmpty() } >= 1
 
         var section: String? = null
         var inIgnored = false     // e.g. after "Transcript" or "Summary" headings
         val out = mutableListOf<Found>()
 
-        for (line in lines) {
+        var lastWasTask = false
+        for ((idx, line) in lines.withIndex()) {
             if (line.isEmpty()) continue
             val bulleted = bulletRegex.containsMatchIn(line) && bulletRegex.find(line)!!.range.first == 0
+            val indent = rawLines[idx].takeWhile { it == ' ' || it == '\t' }.fold(0) { acc, c -> acc + if (c == '\t') 4 else 1 }
+
+            // Details under a task (indented, or "Notes: …") become that task's notes.
+            val notePrefix = Regex("^(notes?|details?|info)\\s*[:\\-–]\\s*", RegexOption.IGNORE_CASE)
+            if (lastWasTask && out.isNotEmpty() && (indent >= 2 || notePrefix.containsMatchIn(line))) {
+                val detail = strip(line).replace(notePrefix, "").trim()
+                if (detail.isNotEmpty()) {
+                    val prev = out.last()
+                    out[out.size - 1] = prev.copy(notes = if (prev.notes.isEmpty()) detail else prev.notes + "\n" + detail)
+                }
+                continue
+            }
 
             val heading = headingOf(line, bulleted)
             if (heading != null) {
@@ -56,10 +71,11 @@ object TextParser {
                     "IGNORE" -> inIgnored = true
                     else -> { section = null; inIgnored = false }    // Reminders, Ideas…: use the chosen list
                 }
+                lastWasTask = false
                 continue
             }
             if (inIgnored) continue
-            if (hasBullets && !bulleted) continue          // in a list, plain lines are titles/summaries
+            if (hasBullets && !bulleted) { lastWasTask = false; continue }   // in a list, plain lines are titles/summaries
             if (isTitleLine(line)) continue
 
             var text = strip(line)
@@ -69,9 +85,24 @@ object TextParser {
             text = text.trim().trimEnd(',', ';').trim()
             if (text.length < 2 || text.none { it.isLetter() }) continue
 
-            out += Found(text, section, urgent, done = doneMark.containsMatchIn(line))
+            val (title, extra) = splitLong(text)
+            out += Found(title, section, urgent, done = doneMark.containsMatchIn(line), notes = extra)
+            lastWasTask = true
         }
         return out
+    }
+
+    /**
+     * A long task keeps a short title and the rest goes to notes:
+     * "Call Eddie about H2 PM. He wants Tuesday, gate 3 is sticking…" → title "Call Eddie about H2 PM".
+     */
+    fun splitLong(text: String, max: Int = 90): Pair<String, String> {
+        if (text.length <= max) return text to ""
+        val cut = Regex("[.!?;:]\\s|\\s[–—-]\\s").findAll(text).map { it.range.first }.firstOrNull { it in 12..max }
+            ?: return text to ""
+        val title = text.substring(0, cut + 1).trim().trimEnd('.', ';', ':', '-', '–', '—').trim()
+        val rest = text.substring(cut + 1).trim().trimStart('-', '–', '—').trim()
+        return if (rest.isEmpty()) text to "" else title to rest
     }
 
     /**

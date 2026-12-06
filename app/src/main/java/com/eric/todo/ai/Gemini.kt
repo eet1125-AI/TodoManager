@@ -19,6 +19,7 @@ data class AiTask(
     val urgent: Boolean,
     val done: Boolean,
     val matchId: String,      // id of an existing task that's the same thing, or ""
+    val notes: String = "",   // extra details (who, where, numbers, background)
 )
 
 /**
@@ -49,6 +50,7 @@ class Gemini(private val apiKey: String, private val model: String) {
             Read the notes below${if (images.isNotEmpty()) " and in the attached photo(s) (may be handwritten)" else ""} and pull out every task.
             Rules:
             - One item per task. Write each as a short, clear action in plain words (keep names, places, numbers, dates).
+            - text = the task title, short (under about 10 words). Put any extra details for that task (background, specs, sizes, phone numbers, who said what) in notes; use "" when there are none.
             - Don't invent tasks. Skip headings, summaries, greetings and transcripts.
             - list = "$BUSINESS" for anything about ARMSCO, customers, jobs, doors, docks, quotes, invoices, techs, suppliers, office; "$PERSONAL" for everything else. If unsure use "$defaultList". If the notes have Business/Personal headings, follow them.
             - urgent = true only if the notes say urgent, ASAP, today, or similar.
@@ -108,6 +110,7 @@ class Gemini(private val apiKey: String, private val model: String) {
                 urgent = o.optBoolean("urgent"),
                 done = o.optBoolean("done"),
                 matchId = o.optString("match_id").trim().takeIf { it in ids } ?: "",
+                notes = o.optString("notes").trim(),
             )
         }
     }
@@ -120,9 +123,10 @@ class Gemini(private val apiKey: String, private val model: String) {
                 .put("list", JSONObject().put("type", "STRING").put("format", "enum").put("enum", JSONArray(listOf(BUSINESS, PERSONAL))))
                 .put("urgent", JSONObject().put("type", "BOOLEAN"))
                 .put("done", JSONObject().put("type", "BOOLEAN"))
-                .put("match_id", JSONObject().put("type", "STRING")))
+                .put("match_id", JSONObject().put("type", "STRING"))
+                .put("notes", JSONObject().put("type", "STRING")))
             .put("required", JSONArray(listOf("text", "list", "urgent", "done", "match_id")))
-            .put("propertyOrdering", JSONArray(listOf("text", "list", "urgent", "done", "match_id")))
+            .put("propertyOrdering", JSONArray(listOf("text", "list", "urgent", "done", "match_id", "notes")))
         return JSONObject()
             .put("type", "OBJECT")
             .put("properties", JSONObject().put("tasks", JSONObject().put("type", "ARRAY").put("items", item)))

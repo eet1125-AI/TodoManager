@@ -2,6 +2,7 @@ package com.eric.todo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -11,6 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 val Orange = Color(0xFFE8833A)      // burnt orange, readable on dark
@@ -110,4 +112,18 @@ fun listColor(list: String) = when (list) {
 fun taskTextStyle(): TextStyle {
     val size = LocalTextSize.current
     return TextStyle(fontSize = size.sp, lineHeight = (size * 1.25).sp, fontWeight = FontWeight.SemiBold)
+}
+
+val HotPink = Color(0xFFFF1493)
+
+/** App version in hot pink, top-right of the screen (e.g. "v2.0.20"). */
+@Composable
+fun VersionTag() {
+    androidx.compose.material3.Text(
+        "v" + com.eric.todo.BuildConfig.VERSION_NAME,
+        color = HotPink,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.ExtraBold,
+        modifier = androidx.compose.ui.Modifier.padding(end = 10.dp),
+    )
 }

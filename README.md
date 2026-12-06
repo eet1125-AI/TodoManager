@@ -23,6 +23,19 @@ Four tabs at the top: **BUSINESS**, **PERSONAL**, **TODAY** (To Do Today) and **
 - **Done** on the Today tab shows what you finished today; **Clear done** tidies it (the tasks stay done in their own lists).
 - Typing a task on the Today tab adds it to Business + Today.
 
+## Notes and files on a task
+
+Each task row has three small buttons: **☀** (move to Today), **📝** (notes) and **📎** (files). A button is filled in when the task already has notes or files.
+- **📝 Notes** opens the notes full-screen in big text. Empty notes open straight into typing; otherwise tap **✏️ Edit notes**. Leaving saves automatically. Add notes whenever you want: nothing asks you when you create a task.
+- **📎 Files** adds or opens pictures, PDFs, Word files and so on (kept in your Google Drive).
+- Importing: details written under a task (indented, or starting with "Notes:") become that task's notes, and a very long task keeps a short title with the rest moved to notes. With AI on, it does the same split.
+- Web version: the 📝 button opens a big notes box.
+- To drag a task, press and hold it.
+
+## Text size and version
+
+**Settings → Text size** has one slider (small A to big A). Smaller text fits more of the list on screen. The app's version number is in hot pink at the top right.
+
 ## One Day
 
 Fourth tab at the top: **ONE DAY**, for things you want to do some day, with no deadline.
@@ -61,7 +74,7 @@ When it's time:
 
 ## Adding old lists (Add notes)
 
-1. Tap **Add notes**. Pick which list tasks go to when the notes don't say Business or Personal.
+1. Tap **Import**. Pick which list tasks go to when the notes don't say Business or Personal.
 2. Choose **Take a picture**, **Choose photos**, **Paste what I copied**, or type/paste in the box and tap **Find the tasks**.
 3. **Check before adding** screen: each task shows its list (tap to switch), URGENT (tap to toggle), and editable wording.
    - **You already have this task** → **Yes, merge** combines them and raises the count, **Keep both** adds it separately, **Skip** ignores it.

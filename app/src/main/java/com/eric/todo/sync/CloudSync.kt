@@ -289,7 +289,8 @@ object CloudSync {
                     val today = d.getBoolean("today") == true || list.equals("Today", true)
                     val urgent = d.getBoolean("urgent") == true
                     val oneDay = d.getBoolean("one_day") == true
-                    runCatching { TaskStore.addFromInbox(appContext, d.id, text, list, today, urgent, oneDay) }
+                    val notes = d.getString("notes").orEmpty()
+                    runCatching { TaskStore.addFromInbox(appContext, d.id, text, list, today, urgent, oneDay, notes) }
                     d.reference.delete()
                 }
             }

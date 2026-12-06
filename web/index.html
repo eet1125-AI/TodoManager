@@ -135,6 +135,17 @@ h2 button{margin-left:auto;font-size:14px;min-height:36px}
     </div>
   </div>
 </div>
+<div class="sheet" id="nSheet" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+  <div class="panel" style="width:min(820px,100%);height:88vh;display:flex;flex-direction:column">
+    <h3 id="nTitle">📝 Notes</h3>
+    <p class="for" id="nFor" style="font-size:20px;font-weight:700;color:var(--ink)"></p>
+    <textarea id="nText" placeholder="Add details: who, where, sizes, part numbers, phone numbers…" style="flex:1;width:100%;font:inherit;font-size:18px;line-height:1.45;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:none"></textarea>
+    <div class="prow" style="margin-top:12px">
+      <button class="btn" id="nCancel">Cancel</button>
+      <button class="btn primary" id="nSave">Save</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
 
 <script type="module">
@@ -174,7 +185,7 @@ function parse(json) {
       id: o.id || uuid(), text: o.text || "", list: o.list === PERSONAL ? PERSONAL : BUSINESS,
       done: !!o.done, count: Math.max(1, o.count || 1), urgent: !!o.urgent,
       created_at: o.created_at || 0, done_at: o.done_at || 0, updated_at: o.updated_at || 0,
-      today: !!o.today, today_rank: o.today_rank || 0, alarm_at: o.alarm_at || 0, one_day: !!o.one_day,
+      today: !!o.today, today_rank: o.today_rank || 0, alarm_at: o.alarm_at || 0, one_day: !!o.one_day, notes: typeof o.notes === "string" ? o.notes : "",
       attachments: Array.isArray(o.attachments) ? o.attachments.filter(a => a && a.id).map(a => ({
         id: String(a.id), name: String(a.name || "File"), mime: String(a.mime || ""), size: +a.size || 0,
         link: String(a.link || `https://drive.google.com/file/d/${a.id}/view`), added_at: +a.added_at || 0 })) : [],
@@ -284,6 +295,7 @@ function row(t, isDone) {
     <button class="ic${t.urgent ? " on" : ""}" data-act="urgent" title="Mark urgent">!</button>
     <button class="ic" data-act="move" title="Move to ${other}">⇄</button>
     <button class="ic${t.one_day ? " on" : ""}" data-act="oneday" title="${t.one_day ? "Back to " + esc(t.list) : "Move to One Day"}">☁</button>`}
+    <button class="ic${(t.notes || "").trim() ? " on" : ""}" data-act="notes" title="Notes">📝</button>
     <button class="ic files${(t.attachments || []).length ? " has" : ""}" data-act="files" title="Attachments (or drop files here)">📎${(t.attachments || []).length ? " " + t.attachments.length : ""}</button>
     <button class="ic" data-act="del" title="Delete">✕</button></li>`;
 }
@@ -399,6 +411,7 @@ for (const ul of [$("openList"), $("doneList")]) {
     }
     else if (act === "move") { const to = t.list === BUSINESS ? PERSONAL : BUSINESS; commit(ops.move(id, to)); toast(`Moved to ${to}`, () => commit(ops.move(id, t.list))); }
     else if (act === "files") openFiles(id);
+    else if (act === "notes") openNotes(id);
     else if (act === "del") { const idx = state.tasks.indexOf(t); commit(ops.del(id)); toast("Deleted", () => commit(ops.restore({ ...t }, idx))); }
     else if (act === "edit" && el.contentEditable !== "true") {
       el.contentEditable = "true"; el.focus();
@@ -519,6 +532,19 @@ function renderFiles() {
       <button class="ic" data-fid="${esc(a.id)}" title="Remove from task">✕</button></div>`).join("")
     : `<p style="color:var(--mute);margin:0">No files yet. Files are kept in your Google Drive, folder "${FOLDER_NAME}".</p>`;
 }
+let notesFor = null;
+function openNotes(id) {
+  const t = state.tasks.find(x => x.id === id); if (!t) return;
+  notesFor = id; $("nFor").textContent = t.text; $("nText").value = t.notes || "";
+  $("nSheet").classList.add("open"); setTimeout(() => $("nText").focus(), 50);
+}
+function closeNotes(save) {
+  if (save && notesFor) {
+    const t = state.tasks.find(x => x.id === notesFor), v = $("nText").value.replace(/\s+$/, "");
+    if (t && v !== (t.notes || "")) commit(ops.patch(notesFor, { notes: v }));
+  }
+  notesFor = null; $("nSheet").classList.remove("open");
+}
 function openFiles(id) { filesFor = id; pStat(""); renderFiles(); $("sheet").classList.add("open"); }
 function closeFiles() { filesFor = null; $("sheet").classList.remove("open"); }
 async function uploadFiles(taskId, files) {
@@ -535,6 +561,10 @@ async function uploadFiles(taskId, files) {
   pStat(files.length > 1 ? `${files.length} files added` : "File added");
 }
 $("pClose").addEventListener("click", closeFiles);
+$("nSave").addEventListener("click", () => closeNotes(true));
+$("nCancel").addEventListener("click", () => closeNotes(false));
+$("nSheet").addEventListener("click", e => { if (e.target.id === "nSheet") closeNotes(true); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && notesFor) closeNotes(true); });
 $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) closeFiles(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && filesFor) closeFiles(); });
 $("pInput").addEventListener("change", e => { const f = e.target.files; if (filesFor && f?.length) uploadFiles(filesFor, f); e.target.value = ""; });

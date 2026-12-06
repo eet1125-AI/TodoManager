@@ -49,6 +49,7 @@ def main():
                 "today": {"booleanValue": today},
                 "one_day": {"booleanValue": one_day},
                 "urgent": {"booleanValue": bool(t.get("urgent"))},
+                "notes": {"stringValue": str(t.get("notes", "")).strip()},
                 "from": {"stringValue": "Claude"},
                 "sent_at": {"integerValue": str(int(time.time() * 1000))},
                 "key": {"stringValue": INBOX_KEY},

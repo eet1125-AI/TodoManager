@@ -32,6 +32,7 @@ data class Task(
     val todayRank: Long = 0,    // order on the To Do Today list
     val alarmAt: Long = 0,      // when the alarm rings (epoch ms); 0 = no alarm
     val oneDay: Boolean = false, // parked on the One Day list (hidden from Business/Personal)
+    val notes: String = "",      // extra details, added any time (📝 button)
     val attachments: List<Attachment> = emptyList(),   // files kept in Google Drive
 )
 
@@ -47,8 +48,8 @@ data class Attachment(
 
 /** What an import should do with one incoming task. */
 sealed interface ImportAction {
-    data class AddNew(val text: String, val list: String, val urgent: Boolean, val count: Int) : ImportAction
-    data class Merge(val intoId: String, val count: Int, val urgent: Boolean, val reopen: Boolean) : ImportAction
+    data class AddNew(val text: String, val list: String, val urgent: Boolean, val count: Int, val notes: String = "") : ImportAction
+    data class Merge(val intoId: String, val count: Int, val urgent: Boolean, val reopen: Boolean, val notes: String = "") : ImportAction
 }
 
 /**
@@ -189,7 +190,7 @@ object TaskStore {
      * so if the phone, tablet and web all pick it up, sync sees one task, not three.
      * Returns false if it is already here or was already deleted.
      */
-    fun addFromInbox(context: Context, id: String, text: String, list: String, today: Boolean, urgent: Boolean, oneDay: Boolean = false): Boolean {
+    fun addFromInbox(context: Context, id: String, text: String, list: String, today: Boolean, urgent: Boolean, oneDay: Boolean = false, notes: String = ""): Boolean {
         val t = cleanText(text)
         init(context)
         if (t.isEmpty() || id.isBlank() || _tasks.value.any { it.id == id } || deleted.containsKey(id)) return false
@@ -197,7 +198,7 @@ object TaskStore {
         update(context) { all ->
             val rank = if (today) nextTodayRank(all) else 0
             val parked = !today && (oneDay || list.equals(ONE_DAY, true) || list.equals("someday", true))
-            listOf(Task(id, t, target, urgent = urgent, today = today, todayRank = rank, oneDay = parked)) + all
+            listOf(Task(id, t, target, urgent = urgent, today = today, todayRank = rank, oneDay = parked, notes = notes.trim())) + all
         }
         return true
     }
@@ -235,6 +236,12 @@ object TaskStore {
         all.map { if (it.id == taskId && it.attachments.any { x -> x.id == fileId }) it.copy(attachments = it.attachments.filter { x -> x.id != fileId }) else it }
     }
 
+    /** Saves a task's extra notes. */
+    fun setNotes(context: Context, id: String, notes: String) = update(context) { all ->
+        val n = notes.trimEnd()
+        all.map { if (it.id == id && it.notes != n) it.copy(notes = n) else it }
+    }
+
     /** Sets (or clears, with 0) a task's alarm. Snooze = a new time. */
     fun setAlarm(context: Context, id: String, at: Long) = update(context) { all ->
         all.map { if (it.id == id && it.alarmAt != at) it.copy(alarmAt = at) else it }
@@ -258,12 +265,13 @@ object TaskStore {
                         urgent = it.urgent || a.urgent,
                         done = if (a.reopen) false else it.done,
                         doneAt = if (a.reopen) 0 else it.doneAt,
+                        notes = joinNotes(it.notes, a.notes),
                     )
                 }
             }
         }
         val added = actions.filterIsInstance<ImportAction.AddNew>()
-            .map { Task(newId(), cleanText(it.text), it.list, urgent = it.urgent, count = it.count) }
+            .map { Task(newId(), cleanText(it.text), it.list, urgent = it.urgent, count = it.count, notes = it.notes.trim()) }
             .filter { it.text.isNotEmpty() }
         added + list
     }
@@ -317,6 +325,7 @@ object TaskStore {
                 urgent = it.urgent || drop.urgent,
                 text = keepText?.let(::cleanText)?.ifEmpty { null } ?: it.text,
                 attachments = it.attachments + drop.attachments.filter { d -> it.attachments.none { x -> x.id == d.id } },
+                notes = joinNotes(it.notes, drop.notes),
             ) else it
         }
     }
@@ -379,6 +388,12 @@ object TaskStore {
 
     private fun newId() = UUID.randomUUID().toString()
 
+    /** Adds new notes under existing ones (skips them if already there). */
+    fun joinNotes(a: String, b: String): String {
+        val x = a.trim(); val y = b.trim()
+        return when { y.isEmpty() || x.contains(y) -> x; x.isEmpty() -> y; else -> "$x\n\n$y" }
+    }
+
     fun cleanText(s: String) = s.trim().replace(Regex("\\s+"), " ")
 
     /** Reads tasks.json, a backup, or the Drive sync file (all the same format). */
@@ -410,6 +425,7 @@ object TaskStore {
                 todayRank = o.optLong("today_rank"),
                 alarmAt = o.optLong("alarm_at"),
                 oneDay = o.optBoolean("one_day"),
+                notes = o.optString("notes"),
                 attachments = o.optJSONArray("attachments")?.let { a ->
                     (0 until a.length()).mapNotNull { j ->
                         val x = a.optJSONObject(j) ?: return@mapNotNull null
@@ -445,6 +461,7 @@ object TaskStore {
                     .put("today_rank", it.todayRank)
                     .put("alarm_at", it.alarmAt)
                     .put("one_day", it.oneDay)
+                    .put("notes", it.notes)
                     .put("attachments", JSONArray().apply {
                         it.attachments.forEach { a ->
                             put(JSONObject().put("id", a.id).put("name", a.name).put("mime", a.mime)

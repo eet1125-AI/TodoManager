@@ -37,6 +37,7 @@ data class ReviewItem(
     val matchCount: Int,
     val sure: Boolean,          // exact/near-exact duplicate (vs "looks similar")
     val choice: Choice,
+    val notes: String = "",     // extra details that go with the task
 )
 
 sealed interface ImportState {
@@ -159,7 +160,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val other = ordered.filter { it.list != list }
             val m = Dupes.bestMatch(g.f.text, sameList.map { it.text })?.let { sameList[it.index] to it.score }
                 ?: Dupes.bestMatch(g.f.text, other.map { it.text }, Dupes.SAME)?.let { other[it.index] to it.score }
-            review(i, g.f.text, list, g.f.urgent, g.count, g.f.done, m?.first, (m?.second ?: 0.0) >= Dupes.SAME)
+            review(i, g.f.text, list, g.f.urgent, g.count, g.f.done, m?.first, (m?.second ?: 0.0) >= Dupes.SAME).copy(notes = g.f.notes)
         }
         _import.value = ImportState.Review(items, note)
     }
@@ -188,7 +189,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             seen[key] = out.size
-            out += review(out.size, t.text, t.list, t.urgent, 1, t.done, match, sure)
+            out += review(out.size, t.text, t.list, t.urgent, 1, t.done, match, sure).copy(notes = t.notes)
         }
         return out
     }
@@ -232,10 +233,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = _import.value as? ImportState.Review ?: return ""
         val actions = s.items.mapNotNull {
             when (it.choice) {
-                Choice.ADD -> ImportAction.AddNew(it.text, it.list, it.urgent, it.count)
-                Choice.MERGE -> it.matchId?.let { id -> ImportAction.Merge(id, it.count, it.urgent, reopen = false) }
-                    ?: ImportAction.AddNew(it.text, it.list, it.urgent, it.count)
-                Choice.REOPEN -> it.matchId?.let { id -> ImportAction.Merge(id, it.count, it.urgent, reopen = true) }
+                Choice.ADD -> ImportAction.AddNew(it.text, it.list, it.urgent, it.count, it.notes)
+                Choice.MERGE -> it.matchId?.let { id -> ImportAction.Merge(id, it.count, it.urgent, reopen = false, notes = it.notes) }
+                    ?: ImportAction.AddNew(it.text, it.list, it.urgent, it.count, it.notes)
+                Choice.REOPEN -> it.matchId?.let { id -> ImportAction.Merge(id, it.count, it.urgent, reopen = true, notes = it.notes) }
                 Choice.SKIP -> null
             }
         }

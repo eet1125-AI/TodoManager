@@ -105,6 +105,7 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Settings", style = MaterialTheme.typography.titleLarge) },
+                actions = { VersionTag() },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.size(30.dp)) }
                 },
@@ -117,16 +118,20 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Section("Text size")
-            Settings.TEXT_SIZES.forEach { (size, label) ->
-                val on = values.textSize == size
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, RoundedCornerShape(14.dp))
-                        .border(2.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-                        .clickable { settings.setTextSize(size) }
-                        .padding(14.dp),
-                ) { Text("$label – Call Eddie", fontSize = size.sp, fontWeight = FontWeight.SemiBold) }
+            // One slider for the whole app. Smaller = more of the list fits on screen.
+            var size by remember { mutableStateOf(values.textSize.toFloat()) }
+            Text("Call Eddie about the PM schedule", fontSize = size.toInt().sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("A", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                androidx.compose.material3.Slider(
+                    value = size,
+                    onValueChange = { size = it },
+                    onValueChangeFinished = { settings.setTextSize(size.toInt()) },
+                    valueRange = 12f..32f,
+                    steps = 19,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                )
+                Text("A", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {

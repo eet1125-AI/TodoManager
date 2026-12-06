@@ -89,11 +89,12 @@ fun ImportScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (state is ImportState.Review) "Check before adding" else "Add notes", style = MaterialTheme.typography.titleLarge)
+                    Text(if (state is ImportState.Review) "Check before adding" else "Import tasks", style = MaterialTheme.typography.titleLarge)
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.size(30.dp)) }
                 },
+                actions = { VersionTag() },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -326,6 +327,15 @@ private fun ReviewCard(vm: AppViewModel, item: ReviewItem) {
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (item.notes.isNotBlank()) {
+                Text(
+                    "📝 Notes: " + item.notes,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
 
             if (item.matchId != null) {
                 Column(

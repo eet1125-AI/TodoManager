@@ -102,7 +102,6 @@ fun MainScreen(
     onDuplicates: () -> Unit,
     onSettings: () -> Unit,
     onShare: () -> Unit,
-    onTextSize: (Int) -> Unit,
     onSync: () -> Unit,
     syncing: Boolean,
     snackbar: SnackbarHostState,
@@ -121,6 +120,10 @@ fun MainScreen(
 
     var newText by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Task?>(null) }
+    var notesFor by remember { mutableStateOf<String?>(null) }
+    var filesFor by remember { mutableStateOf<String?>(null) }
+    notesFor?.let { id -> NotesScreen(id) { notesFor = null } }
+    filesFor?.let { id -> AttachmentsDialog(id) { filesFor = null } }
     var showDone by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
 
@@ -191,7 +194,7 @@ fun MainScreen(
                     ) {
                         Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Add notes", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Import", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                     IconButton(onClick = onSync, enabled = !syncing) {
                         if (syncing) {
@@ -211,11 +214,10 @@ fun MainScreen(
                                 TaskStore.reorder(context, currentList,
                                     open.filter { it.urgent }.map { it.id } + open.filter { !it.urgent }.map { it.id })
                             }
-                            BigMenuItem("Smaller text (see more)") { menu = false; onTextSize(-1) }
-                            BigMenuItem("Bigger text") { menu = false; onTextSize(1) }
                             BigMenuItem("Settings") { menu = false; onSettings() }
                         }
                     }
+                    VersionTag()
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -274,7 +276,7 @@ fun MainScreen(
                             Text(
                                 if (isToday) "On the Business or Personal list, tap the ☀ on any task to move it here. Tap ☀ again (or check it off) and it leaves Today."
                                 else if (isOneDay) "Type something you'd like to do one day, or use ⋮ → Move to One Day on any task. It leaves your Business/Personal list until you bring it back."
-                                else "Type a task below, or tap Add notes to paste a list or take a picture of one.",
+                                else "Type a task below, or tap Import to paste a list or take a picture of one.",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -305,23 +307,13 @@ fun MainScreen(
                                 Modifier.heightIn(min = rowMin).padding(start = 4.dp, end = 0.dp, top = if (ts < 20) 2.dp else 6.dp, bottom = if (ts < 20) 2.dp else 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // Drag handle: touch and drag right away
-                                Icon(
-                                    Icons.Default.Menu,
-                                    contentDescription = "Drag to move",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .draggableHandle(
-                                            onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                            onDragStopped = { TaskStore.reorder(context, currentList, open.map { it.id }) },
-                                        )
-                                        .padding(horizontal = 8.dp, vertical = handlePad)
-                                        .size(if (ts < 20) 22.dp else 28.dp),
-                                )
+                                Spacer(Modifier.width(8.dp))
                                 BigCheck(checked = false, color = listColor(if (mixed) task.list else currentList)) { complete(task) }
                                 Spacer(Modifier.width(12.dp))
                                 TaskLabel(task, Modifier.weight(1f).clickable { editing = task }, onTodayTab = mixed)
                                 TodayButton(task)
+                                RowIconButton("📝", filled = task.notes.isNotBlank(), color = NotesYellow, description = "Notes") { notesFor = task.id }
+                                RowIconButton("📎", filled = task.attachments.isNotEmpty(), color = FilesGray, badge = task.attachments.size, description = "Attachments") { filesFor = task.id }
                                 TaskMenu(task, onTodayTab = isToday, onEdit = { editing = task }, onDelete = { delete(task) })
                             }
                         }
@@ -331,7 +323,7 @@ fun MainScreen(
                 if (open.size > 1) {
                     item(key = "hint") {
                         Text(
-                            "Drag ≡ (or press and hold a task) to move it. Tap a task to edit.",
+                            "Press and hold a task to drag it. Tap a task to edit. 📝 = notes, 📎 = files.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 6.dp),
@@ -432,7 +424,7 @@ private fun ListTabs(current: String, businessCount: Int, personalCount: Int, to
 private fun TodayButton(task: Task) {
     val context = LocalContext.current
     val compact = LocalTextSize.current < 20
-    val size = if (compact) 38.dp else 48.dp
+    val size = if (compact) 38.dp else 44.dp
     IconButton(
         onClick = { TaskStore.setToday(context, task.id, !task.today) },
         modifier = Modifier.size(size),
@@ -516,17 +508,20 @@ private fun TaskMenu(task: Task, onTodayTab: Boolean = false, onEdit: () -> Unit
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     var pickAlarm by remember { mutableStateOf(false) }
+    var notes by remember { mutableStateOf(false) }
+    if (notes) NotesScreen(task.id) { notes = false }
     if (pickAlarm) AlarmPickerDialog(task) { pickAlarm = false }
     var files by remember { mutableStateOf(false) }
     if (files) AttachmentsDialog(task.id) { files = false }
     val other = if (task.list == BUSINESS) PERSONAL else BUSINESS
     Box {
         val compact = LocalTextSize.current < 20
-        IconButton(onClick = { open = true }, modifier = Modifier.size(if (compact) 40.dp else 52.dp)) {
-            Icon(Icons.Default.MoreVert, "Options", Modifier.size(if (compact) 24.dp else 30.dp))
+        IconButton(onClick = { open = true }, modifier = Modifier.size(if (compact) 36.dp else 44.dp)) {
+            Icon(Icons.Default.MoreVert, "Options", Modifier.size(if (compact) 22.dp else 28.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             BigMenuItem("Edit") { open = false; onEdit() }
+            BigMenuItem(if (task.notes.isBlank()) "📝 Add notes" else "📝 Notes") { open = false; notes = true }
             BigMenuItem(if (task.attachments.isEmpty()) "📎 Attach file or photo…" else "📎 Attachments (${task.attachments.size})") {
                 open = false; files = true
             }
