@@ -39,3 +39,6 @@ To put tasks in Eric's app, add a new file `inbox/<unique-name>.json` on `main`:
 
 ## Known issue
 - This repo is **public**, but it contains the signing key with its passwords in `app/build.gradle.kts`. The README itself says to keep the repo private. Recommend that Eric make it private (Settings → General → Danger Zone). Workflows and the inbox keep working when it's private.
+
+## Eric's standing rule
+- Every app shows its version number in hot pink (#FF1493) at the top right of the main screen. Keep it there when changing headers.
