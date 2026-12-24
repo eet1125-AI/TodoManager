@@ -21,6 +21,19 @@ Eric Taylor's personal to-do app (he co-owns ARMSCO Doors & Docks, Houston). It 
 - Changes only under `web/**` run the "Publish web version" workflow instead. It copies the page to `armsco-updates` gh-pages, served at https://eet1125-ai.github.io/armsco-updates/tasks/.
 - After pushing, check the Actions run. If it fails, fix it before telling Eric it's done.
 
+## Keep the code organized
+- **Where things go** (under `com.eric.todo`): `ui/` screens, `data/` saved tasks and merge rules, `sync/` Firebase, `alarm/`, `importer/` photo and paste import, `ai/` Gemini, `drive/` attachments, `widget/`, `update/`.
+- The phone app and `web/index.html` are two separate versions of the same app. A change to tasks, lists or syncing usually has to be made in both.
+- `update/AppUpdater.kt` is a near-identical copy in six apps (Sitesurvey, RepairReporter, DropTestPM, FieldRequests, VoiceLog, TodoManager). When you fix it here, tell Eric the others need the same fix.
+- **Check before you write.** Search the code for an existing function, dialog, button or style before adding a new one, and reuse it. If the same thing exists twice, change both or merge them.
+- **One job per file.** Aim for about 300 lines in new files. That's a guide, not a law: don't split a file just to hit a number.
+- **Already-big files are listed below.** Put new features in a new file next to them instead of making them longer. Don't reorganize them unless Eric asks, or the change can't be made safely otherwise.
+- **Cleanup is its own job.** Never mix it with a feature or a fix. Start from a commit that works, do one file or folder at a time on a branch, keep what the app does exactly the same, and check it before the next one.
+- **Keep this file true.** If you move, add or rename a main file or folder, update this file in the same change.
+- Changes to this file only: put `[skip ci]` in the commit or PR title so no new build goes out.
+- Big files (lines, Dec 2026): `ui/MainScreen.kt` 621, `web/index.html` 618 (one file on purpose), `data/TaskStore.kt` 473, `ui/ImportScreen.kt` 400.
+- Only the merge rules have tests. Add tests before reorganizing `TaskStore.kt` or `CloudSync.kt`.
+
 ## Don't break these
 - Never change `applicationId`, `app/todo-release.jks`, or its signing config. If they change, new versions won't install over the old app, and reinstalling wipes his tasks.
 - Internal names that still say TaskManager (theme `Theme.TaskManager`, wake-lock tags, the `task-manager` channel) are invisible to Eric. Leave them.
@@ -39,6 +52,7 @@ To put tasks in Eric's app, add a new file `inbox/<unique-name>.json` on `main`:
 
 ## Known issue
 - This repo is **public**, but it contains the signing key with its passwords in `app/build.gradle.kts`. The README itself says to keep the repo private. Recommend that Eric make it private (Settings → General → Danger Zone). Workflows and the inbox keep working when it's private.
+- The Claude inbox does not work yet: the `INBOX_KEY` secret isn't set in GitHub (run #2 failed Dec 14, 2026), so tasks added to `inbox/` never reach the app. Don't tell Eric a task was added until the "Claude inbox" run succeeds.
 
 ## Eric's standing rule
 - Every app shows its version number in hot pink (#FF1493) at the top right of the main screen. Keep it there when changing headers.
